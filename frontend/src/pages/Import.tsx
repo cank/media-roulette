@@ -1,0 +1,225 @@
+import { useState } from "react";
+import { api } from "../api/client";
+import type { Entry, ImportResult, ParsePreview, Source } from "../api/types";
+
+interface Props {
+  sources: Source[];
+  onChanged: () => void;
+}
+
+export function Import({ sources, onChanged }: Props) {
+  const [url, setUrl] = useState("");
+  const [paste, setPaste] = useState("");
+  const [showPaste, setShowPaste] = useState(false);
+  const [preview, setPreview] = useState<ParsePreview | null>(null);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
+
+  const find = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      const p = await api.previewSource(url.trim(), showPaste ? paste : undefined);
+      setPreview(p);
+      setEntries(p.entries);
+      if (!p.entries.length && !showPaste) setShowPaste(true);
+    } catch (err) {
+      setError((err as Error).message);
+      setShowPaste(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = async () => {
+    if (!preview) return;
+    const clean = entries.filter((x) => x.artist.trim() && x.title.trim());
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.importSource({
+        url: preview.url,
+        site_name: preview.site_name,
+        list_title: preview.list_title,
+        list_year: preview.list_year,
+        entries: clean,
+      });
+      setResult(r);
+      setPreview(null);
+      setEntries([]);
+      setUrl("");
+      setPaste("");
+      setShowPaste(false);
+      onChanged();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const edit = (i: number, patch: Partial<Entry>) => setEntries((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const num = (v: string) => (v.trim() === "" ? null : Number(v));
+
+  const removeSource = async (s: Source) => {
+    if (!confirm(`Remove “${s.list_title}”? Albums that are only on this list (and you haven't rated) are removed too.`)) return;
+    await api.deleteSource(s.id);
+    onChanged();
+  };
+
+  return (
+    <section className="import">
+      <form onSubmit={find} className="card">
+        <h2>Import a list</h2>
+        <p className="muted">Paste the link to a page like “The 50 Best Albums of 2025”.</p>
+        <div className="row">
+          <input
+            type="url"
+            required
+            placeholder="https://…"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            className="grow"
+          />
+          <button className="btn btn-primary" disabled={busy}>
+            {busy && !preview ? "Reading…" : "Find albums"}
+          </button>
+        </div>
+        <button type="button" className="link-btn small" onClick={() => setShowPaste((s) => !s)}>
+          {showPaste ? "Hide pasted text" : "Site blocked or list missing? Paste the page text instead"}
+        </button>
+        {showPaste && (
+          <textarea
+            rows={8}
+            placeholder={"Select the list on the page in your browser, copy, and paste here.\n\n1. Artist – Album\n2. Artist – Album\n…"}
+            value={paste}
+            onChange={(e) => setPaste(e.target.value)}
+          />
+        )}
+      </form>
+
+      {error && <p className="error">{error}</p>}
+      {result && (
+        <p className="success">
+          Saved “{result.source.list_title}”: {result.albums_created} new album{result.albums_created === 1 ? "" : "s"},{" "}
+          {result.albums_matched} already in your library from other lists.
+        </p>
+      )}
+
+      {preview && (
+        <div className="card">
+          <h3>Review before saving</h3>
+          <div className="row wrap">
+            <label className="grow">
+              <span>List name</span>
+              <input value={preview.list_title} onChange={(e) => setPreview({ ...preview, list_title: e.target.value })} />
+            </label>
+            <label>
+              <span>Site</span>
+              <input value={preview.site_name} onChange={(e) => setPreview({ ...preview, site_name: e.target.value })} />
+            </label>
+            <label className="narrow">
+              <span>List year</span>
+              <input
+                inputMode="numeric"
+                value={preview.list_year ?? ""}
+                onChange={(e) => setPreview({ ...preview, list_year: num(e.target.value) })}
+              />
+            </label>
+          </div>
+          {preview.warnings.map((w) => (
+            <p key={w} className="warning">
+              {w}
+            </p>
+          ))}
+          <p className="muted small">
+            Found {entries.length} albums (method: {preview.strategy}). Fix anything that looks wrong.
+          </p>
+
+          <div className="table-wrap">
+            <table className="entries">
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Artist</th>
+                  <th>Album</th>
+                  <th>Year</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((x, i) => (
+                  <tr key={i}>
+                    <td className="narrow">
+                      <input inputMode="numeric" value={x.rank ?? ""} onChange={(e) => edit(i, { rank: num(e.target.value) })} />
+                    </td>
+                    <td>
+                      <input value={x.artist} onChange={(e) => edit(i, { artist: e.target.value })} />
+                    </td>
+                    <td>
+                      <input value={x.title} onChange={(e) => edit(i, { title: e.target.value })} />
+                    </td>
+                    <td className="narrow">
+                      <input
+                        inputMode="numeric"
+                        value={x.release_year ?? ""}
+                        onChange={(e) => edit(i, { release_year: num(e.target.value) })}
+                      />
+                    </td>
+                    <td>
+                      <button className="link-btn" onClick={() => setEntries((xs) => xs.filter((_, j) => j !== i))} aria-label="Remove row">
+                        ✕
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="row">
+            <button
+              className="btn btn-ghost"
+              onClick={() => setEntries((xs) => [...xs, { artist: "", title: "", rank: null, release_year: preview.list_year }])}
+            >
+              + Add row
+            </button>
+            <span className="grow" />
+            <button className="btn btn-ghost" onClick={() => setPreview(null)}>
+              Cancel
+            </button>
+            <button className="btn btn-primary" onClick={save} disabled={busy || !entries.length || !preview.list_title.trim()}>
+              Save {entries.length} albums
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="card">
+        <h3>Your lists</h3>
+        {sources.length === 0 && <p className="muted">None yet.</p>}
+        <ul className="sources">
+          {sources.map((s) => (
+            <li key={s.id}>
+              <div>
+                <a href={s.url} target="_blank" rel="noreferrer">
+                  {s.list_title}
+                </a>
+                <span className="muted small">
+                  {" "}
+                  {s.site_name} · {s.album_count} albums{s.list_year ? ` · ${s.list_year}` : ""}
+                </span>
+              </div>
+              <button className="link-btn small" onClick={() => removeSource(s)}>
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
