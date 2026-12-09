@@ -3,10 +3,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import Album, AlbumAppearance, Pick, Source
+from ..models import AlbumAppearance, Source
 from ..schemas import ImportRequest, ImportResult, ParsedEntry, ParsePreview, ParseRequest, SourceOut
 from ..serializers import source_out
-from ..services.importer import import_list
+from ..services.importer import import_list, remove_orphans
 from ..services.parser import FetchError, parse_page
 
 router = APIRouter(prefix="/api/sources", tags=["sources"])
@@ -62,13 +62,5 @@ def delete_source(source_id: int, db: Session = Depends(get_db)) -> None:
     album_ids = [a.album_id for a in source.appearances]
     db.delete(source)
     db.flush()
-    orphans = db.scalars(
-        select(Album).where(
-            Album.id.in_(album_ids),
-            ~Album.appearances.any(),
-            ~Album.picks.any(Pick.rating.is_not(None)),
-        )
-    ).all()
-    for album in orphans:
-        db.delete(album)
+    remove_orphans(db, album_ids)
     db.commit()

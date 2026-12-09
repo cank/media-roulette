@@ -1,0 +1,111 @@
+"""Tests built on the saved list pages in app/seed/.
+
+Each saved page is a parser fixture: its parsed result must match a reviewed snapshot in
+tests/snapshots/<name>.json. If a parser change alters the output on purpose, check the diff
+and regenerate with:
+
+    UPDATE_SNAPSHOTS=1 uv run pytest tests/test_seed.py
+"""
+
+import json
+import os
+from pathlib import Path
+
+import pytest
+from sqlalchemy import func, select
+
+from app.bootstrap import bootstrap, load_manifest, parse_seed
+from app.models import Album, Pick, Source
+from app.schemas import ImportRequest, ParsedEntry
+from app.services.importer import import_list
+
+SNAPSHOTS = Path(__file__).parent / "snapshots"
+SEEDS = load_manifest()
+
+
+def _as_snapshot(result) -> dict:
+    return {
+        "url": result.url,
+        "site_name": result.site_name,
+        "list_title": result.list_title,
+        "list_year": result.list_year,
+        "strategy": result.strategy,
+        "warnings": result.warnings,
+        "entries": [
+            {"rank": e.rank, "artist": e.artist, "title": e.title, "release_year": e.release_year}
+            for e in result.entries
+        ],
+    }
+
+
+@pytest.mark.parametrize("seed", SEEDS, ids=[s.name for s in SEEDS])
+def test_saved_page_parses_to_snapshot(seed):
+    actual = _as_snapshot(parse_seed(seed))
+    snap = SNAPSHOTS / f"{seed.name}.json"
+
+    if os.getenv("UPDATE_SNAPSHOTS") or not snap.exists():
+        snap.parent.mkdir(exist_ok=True)
+        snap.write_text(json.dumps(actual, indent=2, ensure_ascii=False) + "\n")
+        if not os.getenv("UPDATE_SNAPSHOTS"):
+            pytest.fail(f"Created {snap.name} — review it, then re-run the tests.")
+
+    assert actual == json.loads(snap.read_text())
+
+
+def test_pitchfork_2026_highlights():
+    """Spot checks written by hand, so a bad snapshot can't silently bless a parser bug."""
+    seed = next(s for s in SEEDS if s.name == "pitchfork-best-albums-2026")
+    r = parse_seed(seed)
+    assert r.site_name == "Pitchfork"
+    assert r.list_title == "The 50 Best Albums of 2026"
+    assert r.list_year == 2026
+    assert [e.rank for e in r.entries] == list(range(1, 51))
+    by_rank = {e.rank: e for e in r.entries}
+    assert (by_rank[1].artist, by_rank[1].title) == ("Tinashe", "Popstar")
+    assert (by_rank[14].artist, by_rank[14].title) == ("@", "Autosmile")  # one-character artist
+    assert (by_rank[33].artist, by_rank[33].title) == ("Mandy, Indiana", "URGH")  # comma in name
+    assert by_rank[26].artist == "Jeff Parker / ETA IVtet"
+    assert all(e.release_year == 2026 for e in r.entries)
+
+
+def test_bootstrap_loads_saved_lists_and_is_repeatable(db):
+    first = bootstrap(db)
+    expected = sum(len(parse_seed(s).entries) for s in SEEDS)
+    assert sum(created for _, created, _ in first) == expected
+    assert db.scalar(select(func.count(Source.id))) == len(SEEDS)
+    assert db.scalar(select(func.count(Album.id))) == expected
+
+    # Rate one album, then load again: nothing duplicated, rating kept.
+    album = db.scalar(select(Album).limit(1))
+    db.add(Pick(album_id=album.id, service="spotify", rating=1))
+    db.commit()
+
+    again = bootstrap(db)
+    assert sum(created for _, created, _ in again) == 0
+    assert db.scalar(select(func.count(Album.id))) == expected
+    assert db.scalar(select(func.count(Pick.id)).where(Pick.rating == 1)) == 1
+
+
+def test_bootstrap_needs_no_network(db, monkeypatch):
+    def _no_network(*_args, **_kwargs):
+        raise AssertionError("bootstrap tried to use the network")
+
+    monkeypatch.setattr("app.services.parser.fetch_html", _no_network)
+    monkeypatch.setattr("httpx.get", _no_network)
+    assert bootstrap(db)
+
+
+def test_bootstrap_keeps_same_titled_albums_apart(db):
+    """The real case behind year-aware matching: Pitchfork 2026 #47 shares a title with a 2024 album."""
+    import_list(
+        db,
+        ImportRequest(
+            url="https://pitchfork.com/features/lists-and-guides/best-albums-2024/",
+            list_title="The 50 Best Albums of 2024",
+            list_year=2024,
+            entries=[ParsedEntry(artist="Chanel Beads", title="Your Day Will Come", rank=46, release_year=2024)],
+        ),
+    )
+    bootstrap(db)
+    beads = db.scalars(select(Album).where(Album.artist == "Chanel Beads").order_by(Album.release_year)).all()
+    assert [(a.release_year, [x.rank for x in a.appearances]) for a in beads] == [(2024, [46]), (2026, [47])]

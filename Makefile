@@ -1,5 +1,5 @@
 # Run `make` or `make help` to list commands.
-.PHONY: help dev backend frontend install test
+.PHONY: help dev backend frontend install bootstrap seed-add test
 .DEFAULT_GOAL := help
 
 help: ## List commands
@@ -17,6 +17,13 @@ frontend: ## Run the web app on http://localhost:5173
 install: ## Install backend and frontend dependencies
 	cd backend && uv sync
 	cd frontend && npm install
+
+bootstrap: ## Preload the saved lists into the database (works offline)
+	cd backend && uv run python -m app.bootstrap
+
+seed-add: ## Save a list page for bootstrap/tests: make seed-add URL=https://...
+	@test -n "$(URL)" || (echo "usage: make seed-add URL=https://..." && exit 1)
+	cd backend && uv run python -m app.bootstrap add "$(URL)"
 
 test: ## Run backend tests
 	cd backend && uv run pytest

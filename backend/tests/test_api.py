@@ -107,3 +107,60 @@ def test_edit_album_conflict(client):
     assert r.status_code == 409
     r = client.patch(f"/api/albums/{items[1]['id']}", json={"release_year": 1999})
     assert r.json()["release_year"] == 1999
+
+
+def _albums(client, **params):
+    return client.get("/api/albums", params={"limit": 500, **params}).json()["items"]
+
+
+def test_same_title_different_years_are_different_albums(client):
+    # Chanel Beads released two albums called "Your Day Will Come" (2024, 2026).
+    _import(client, "https://a.com/2024", [{"artist": "Chanel Beads", "title": "Your Day Will Come", "rank": 46, "release_year": 2024}])
+    res = _import(client, "https://a.com/2026", [{"artist": "Chanel Beads", "title": "Your Day Will Come", "rank": 47, "release_year": 2026}])
+    assert res["albums_created"] == 1
+
+    albums = sorted(_albums(client), key=lambda a: a["release_year"])
+    assert [(a["release_year"], [ap["rank"] for ap in a["appearances"]]) for a in albums] == [(2024, [46]), (2026, [47])]
+
+
+def test_unknown_year_still_merges_and_fills_in_year(client):
+    _import(client, "https://a.com/decade", [{"artist": "Artist", "title": "Album", "rank": 3}])
+    res = _import(client, "https://b.com/2025", [{"artist": "Artist", "title": "Album", "rank": 1, "release_year": 2025}])
+    assert res["albums_matched"] == 1
+    (album,) = _albums(client)
+    assert album["release_year"] == 2025 and len(album["appearances"]) == 2
+
+    # A later year-less entry joins the newest same-named album.
+    _import(client, "https://c.com/x", [{"artist": "Artist", "title": "Album", "release_year": 2010}])
+    _import(client, "https://d.com/all-time", [{"artist": "Artist", "title": "Album"}])
+    by_year = {a["release_year"]: a for a in _albums(client)}
+    assert {ap["site_name"] for ap in by_year[2025]["appearances"]} == {"a.com", "b.com", "d.com"}
+
+
+def test_reimport_replaces_the_list(client):
+    _import(client, "https://a.com/x", [
+        {"artist": "A", "title": "Keep", "rank": 1},
+        {"artist": "B", "title": "Drop", "rank": 2},
+        {"artist": "C", "title": "Rated", "rank": 3},
+    ])
+    rated = next(a for a in _albums(client) if a["title"] == "Rated")
+    p = client.post("/api/picks", json={"album_id": rated["id"]}).json()
+    client.post(f"/api/picks/{p['id']}/rating", json={"rating": "up"})
+
+    _import(client, "https://a.com/x", [{"artist": "A", "title": "Keep", "rank": 5}])
+    albums = {a["title"]: a for a in _albums(client)}
+    assert set(albums) == {"Keep", "Rated"}  # unrated "Drop" is gone; rated album kept
+    assert albums["Keep"]["appearances"][0]["rank"] == 5
+    assert albums["Rated"]["appearances"] == []
+
+
+def test_edit_conflict_considers_year(client):
+    _import(client, "https://a.com/x", [
+        {"artist": "A", "title": "Same", "release_year": 2024},
+        {"artist": "A", "title": "Same", "release_year": 2026},
+    ])
+    old, new = sorted(_albums(client), key=lambda a: a["release_year"])
+    r = client.patch(f"/api/albums/{new['id']}", json={"release_year": 2024})
+    assert r.status_code == 409
+    assert client.get(f"/api/albums/{new['id']}").json()["release_year"] == 2026  # unchanged
+    assert client.patch(f"/api/albums/{new['id']}", json={"release_year": 2027}).status_code == 200

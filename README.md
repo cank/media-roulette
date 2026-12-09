@@ -13,10 +13,14 @@ Commands live in the `Makefile`; run them from the project root (`make` alone li
 | command         | does |
 |-----------------|------|
 | `make install`  | install backend (uv) and frontend (npm) dependencies — run once first |
+| `make bootstrap`| preload the saved lists into the database; no internet needed |
 | `make dev`      | run backend and frontend together; Ctrl+C stops both |
 | `make backend`  | run only the API, on http://localhost:8000 |
 | `make frontend` | run only the web app, on http://localhost:5173 |
 | `make test`     | run the backend tests |
+| `make seed-add URL=…` | download a list page and add it to the saved set |
+
+A fresh setup is `make install && make bootstrap && make dev`.
 
 Open http://localhost:5173. The Vite dev server forwards `/api` to the backend on port 8000.
 Interactive API docs are at http://localhost:8000/docs.
@@ -25,6 +29,23 @@ Settings (environment variables): `ALBUM_DB_URL` (default `sqlite:///backend/alb
 `ALBUM_CORS_ORIGINS`, `ALBUM_FETCH_TIMEOUT`, `ALBUM_FETCH_USER_AGENT`.
 
 ## How it works
+
+### Bootstrap mode (preloaded lists)
+`backend/app/seed/` holds saved copies of real list pages (gzipped HTML, exactly as downloaded)
+and a `manifest.json` naming each page's original URL. `make bootstrap` runs every saved page
+through the normal parser and imports it — no network access. It's safe to run again: lists
+already in the database are updated in place and your ratings are kept.
+
+Currently saved: Pitchfork, *The 50 Best Albums of 2026* (saved 2026-12-09).
+
+The same files are the parser's test fixtures. `tests/test_seed.py` parses each one and
+compares the result with a reviewed snapshot in `tests/snapshots/<name>.json`, so any parser
+change that alters a real list's output fails the tests.
+
+To add a list: `make seed-add URL=https://…`, then `make test`. The first run writes the new
+snapshot and fails on purpose so you look at it; check the entries, then run the tests again.
+If you change the parser on purpose, regenerate snapshots with
+`cd backend && UPDATE_SNAPSHOTS=1 uv run pytest tests/test_seed.py` and review the git diff.
 
 ### Importing lists
 `POST /api/sources/preview` fetches a page and runs several generic parsing strategies over it,
@@ -47,7 +68,11 @@ year. Decade and all-time lists are left blank.
 
 ### Data model (`app/models.py`)
 - **Album**: artist, title, release year, and a normalized `match_key`, so "The National – Boxer"
-  and "National – Boxer (Deluxe Edition)" from two lists become one album.
+  and "National – Boxer (Deluxe Edition)" from two lists become one album. The release year
+  is also part of an album's identity, because artists reuse titles (Chanel Beads have two
+  albums called *Your Day Will Come*, 2024 and 2026): same name with different known years
+  means different albums, while an entry with no year joins the existing album
+  (`app/services/matching.py`). Re-importing a list replaces its entries.
 - **Source**: one list (URL, site name, list title, list year).
 - **AlbumAppearance**: album ↔ source, with its rank on that list. An album can have many.
 - **Pick**: one time you went to listen (which service, when), plus the thumbs up/down

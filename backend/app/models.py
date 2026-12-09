@@ -10,6 +10,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     UniqueConstraint,
@@ -25,13 +26,17 @@ def utcnow() -> datetime:
 
 class Album(Base):
     __tablename__ = "albums"
+    # Same name + same year is one album. (SQLite treats NULL years as distinct here; the
+    # importer's matching rules in services/matching.py handle unknown years.)
+    __table_args__ = (Index("uq_albums_match_key_year", "match_key", "release_year", unique=True),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     artist: Mapped[str] = mapped_column(String(300))
     title: Mapped[str] = mapped_column(String(300))
     release_year: Mapped[int | None] = mapped_column(Integer)
     # Normalized "artist|title" so the same album from different lists merges into one row.
-    match_key: Mapped[str] = mapped_column(String(700), unique=True, index=True)
+    # Not unique on its own: artists sometimes reuse a title (see services/matching.py).
+    match_key: Mapped[str] = mapped_column(String(700), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     appearances: Mapped[list["AlbumAppearance"]] = relationship(

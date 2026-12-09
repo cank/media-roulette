@@ -42,4 +42,27 @@ def get_db() -> Iterator[Session]:
 def init_db(bind=None) -> None:
     from . import models  # noqa: F401  (register tables)
 
-    Base.metadata.create_all(bind=bind or engine)
+    bind = bind or engine
+    Base.metadata.create_all(bind=bind)
+    _upgrade(bind)
+
+
+def _upgrade(bind) -> None:
+    """Bring databases created by older versions up to date. Safe to run every startup.
+
+    create_all() only creates missing tables; it never changes existing ones. Until the schema
+    grows enough to justify Alembic, small changes are applied here.
+    """
+    if bind.dialect.name != "sqlite":
+        return
+    with bind.begin() as conn:
+        indexes = {row[1]: row[2] for row in conn.exec_driver_sql("PRAGMA index_list('albums')")}
+        # v0.1: artist+title had to be unique. Now the release year is part of what makes an
+        # album distinct (two albums can share a name), so that index becomes non-unique.
+        if indexes.get("ix_albums_match_key") == 1:
+            conn.exec_driver_sql("DROP INDEX ix_albums_match_key")
+            conn.exec_driver_sql("CREATE INDEX ix_albums_match_key ON albums (match_key)")
+        if "uq_albums_match_key_year" not in indexes:
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX uq_albums_match_key_year ON albums (match_key, release_year)"
+            )

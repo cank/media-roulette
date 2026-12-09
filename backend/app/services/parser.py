@@ -306,9 +306,9 @@ def _strategy_stacked(lines: list[str]) -> list[Entry]:
 
 
 def _dedupe(entries: list[Entry]) -> list[Entry]:
-    seen: dict[str, Entry] = {}
+    seen: dict[tuple[str, int | None], Entry] = {}
     for e in entries:
-        k = match_key(e.artist, e.title)
+        k = (match_key(e.artist, e.title), e.release_year)
         if k not in seen:
             seen[k] = e
     return list(seen.values())

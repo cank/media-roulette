@@ -9,6 +9,7 @@ from ..models import Album, AlbumAppearance, Pick
 from ..normalize import clean_text, match_key
 from ..schemas import AlbumOut, AlbumPage, AlbumUpdate
 from ..serializers import album_out
+from ..services.matching import find_conflict
 
 router = APIRouter(prefix="/api/albums", tags=["albums"])
 
@@ -107,12 +108,12 @@ def update_album(album_id: int, body: AlbumUpdate, db: Session = Depends(get_db)
         album.title = clean_text(data["title"])
     if "release_year" in data:
         album.release_year = data["release_year"]
-    new_key = match_key(album.artist, album.title)
-    if new_key != album.match_key:
-        clash = db.scalar(select(Album).where(Album.match_key == new_key, Album.id != album.id))
-        if clash:
-            raise HTTPException(409, f"That would duplicate album #{clash.id}")
-        album.match_key = new_key
+    album.match_key = match_key(album.artist, album.title)
+    clash = find_conflict(db, album.match_key, album.release_year, exclude_id=album.id)
+    if clash:
+        db.rollback()
+        year = f" ({clash.release_year})" if clash.release_year else ""
+        raise HTTPException(409, f"That would duplicate album #{clash.id}{year}")
     db.commit()
     return album_out(album)
 
