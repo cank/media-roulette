@@ -2,7 +2,7 @@
 
 Import "best of the year" lists from the web — albums today, books too, movies and TV next —
 pull a random one, open it in your music service / bookshop, and log it Letterboxd-style when
-you come back: the date, whether you loved / liked / disliked it, and a review.
+you're done: the date, whether you loved / liked / disliked it, and a review.
 
 The header's context switcher (Music / Books) picks which kind of media you're looking at;
 Discover, Library, Diary and Import all work within that kind.
@@ -84,7 +84,7 @@ year. Decade and all-time lists are left blank.
 Every kind of media shares one table and one set of screens; what differs is described in a
 small registry: the words the UI uses (`noun` "album"/"book", `creator_label` "Artist"/"Author",
 `verb` "listen"/"read", `again` "Relisten"/"Reread", …) and the services an item can be opened
-in (Spotify, Apple Music, … / Goodreads, StoryGraph, Open Library, Bookshop.org, Kobo, Kindle,
+in (Spotify, Apple Music, Qobuz, … / Goodreads, StoryGraph, Open Library, Bookshop.org, Kobo, Kindle,
 Audible, Libby). `GET /api/media-types` hands this to the UI, which builds the context switcher
 and all its labels from it. Adding movies or TV means adding a `MediaType` here and a one-line
 subclass in `models.py` — no schema change, no new screens.
@@ -118,15 +118,13 @@ entries are pre-filled with the current take, as Letterboxd does.
   the Diary — the "I listened to… / I read…" dialog opens: date (defaults to today, can be left
   blank), review, and one of ♥ Loved / 👍 Liked / 👎 Disliked (press it again to clear). `POST
   /api/entries`; edit with `PATCH /api/entries/{id}`, remove with `DELETE`.
-- **The "welcome back" prompt.** Clicking "Open in …" or "Copy" records a pending pick
-  (`POST /api/picks`). The frontend listens for the window regaining focus or the tab becoming
-  visible, then asks `GET /api/picks/pending` and shows the same dialog. Saving it sends
-  `pick_id` with the entry, which resolves the pick. The pending pick is stored on the server,
-  so the prompt still appears after a reload, the next day, or on another device. "Still
-  listening" hides it until you leave and come back again; "Didn't listen" dismisses it;
-  picking a new item supersedes an unanswered one. Logging an item from the Library while its
-  prompt is pending answers the prompt too. The prompt shows whatever kind the pick was, even
-  if you've since switched context.
+- **The "How was it?" banner.** Clicking "Open in …" or "Copy" records a pending pick
+  (`POST /api/picks`), shown as a small banner at the top of the app (`GET /api/picks/pending`)
+  — never a popup. "Log it" opens the log dialog and sends `pick_id` with the entry, which
+  resolves the pick; "Dismiss" skips it for good. The pending pick is stored on the server, so
+  the banner survives a reload, the next day, or another device. Opening a new item supersedes
+  an unanswered one, and logging an item from the Library answers its pick too. The banner
+  shows whatever kind the pick was, even if you've since switched context.
 - **Diary tab**: every entry of the current kind, newest first, grouped by month, with a ↻ mark
   on relistens / rereads.
 - **Library filters**: status (not listened / listened / loved / liked / disliked / listened
@@ -162,10 +160,22 @@ Each media type's services (see above) are search links, which need no API keys 
 phones, open the installed app. The preferred service is remembered per kind. "Copy" puts
 "Creator – Title" on the clipboard for anything else.
 
+- **Libby** needs your library's code (e.g. `lapl`). The app asks the first time you open a
+  book in Libby, or set it next to "I read on" in the header. It's kept in your browser.
+- **Qobuz** search links need no login, but go to the store's search page. Connect Qobuz
+  ("Connect Qobuz" in the header when it's your service) and albums open directly at
+  `open.qobuz.com/album/<id>`, which opens the Qobuz app if installed. Qobuz has no public sign-in
+  for other apps, so you paste your browser's token: sign in at play.qobuz.com, open the developer
+  tools' Network tab, click a request to `www.qobuz.com/api.json`, and copy its
+  `X-User-Auth-Token` header. The token is checked with Qobuz, then kept in `backend/qobuz.json`
+  (git-ignored, readable by you only). The app id Qobuz also wants is read from its web player
+  and fetched again if it changes (`app/services/qobuz.py`). If the token expires, albums fall
+  back to the search page and the header offers "Reconnect Qobuz".
+
 ## Toward a mobile app
 - `frontend/src/api/` (types + client) uses only `fetch`, so a React Native / Expo app can
   reuse it as-is; call `configureApi({ baseUrl })` at startup.
-- In React Native, swap the focus/visibility listeners in `useReturnPrompt` for `AppState`
+- In React Native, swap the visibility listener in `usePendingPick` for `AppState`
   `change` events, and `localStorage` in `lib/prefs.ts` for AsyncStorage.
 - The UI never hard-codes a media kind: every label comes from `/api/media-types`, so a new
   kind on the backend appears in the switcher with the right words automatically.

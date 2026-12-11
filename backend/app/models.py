@@ -152,7 +152,7 @@ class LogEntry(Base):
 class Pick(Base):
     """A time the user pulled an item and went off to listen to / read it.
 
-    It stays "pending" (the app asks about it when you come back) until it is either turned
+    It stays "pending" (the app shows a "How was it?" banner) until it is either turned
     into a LogEntry (`entry_id`) or dismissed (`skipped_at`).
     """
 

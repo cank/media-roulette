@@ -27,10 +27,22 @@ Rating = Literal["loved", "liked", "disliked"]
 # ---------- media types ----------
 
 
+class ServiceSettingOut(BaseModel):
+    key: str  # the {placeholder} in url
+    label: str
+    help: str
+    example: str
+
+
 class ServiceLink(BaseModel):
     id: str
     name: str
     url: str
+    # Set when the url has a {key} placeholder only the user can fill (their Libby library).
+    setting: ServiceSettingOut | None = None
+    # Signing in to this service lets the app open items directly (GET /api/items/{id}/direct/{service}).
+    login: bool = False
+    login_help: str | None = None  # in /api/media-types only
 
 
 class MediaTypeOut(BaseModel):
@@ -174,7 +186,7 @@ class ItemUpdate(BaseModel):
 class LogEntryCreate(BaseModel):
     item_id: int
     # The pending pick this answers, if any. Left out, a pending pick for the same item is
-    # resolved automatically, so logging from the Library also clears the "welcome back" prompt.
+    # resolved automatically, so logging from the Library also clears the "How was it?" banner.
     pick_id: int | None = None
     consumed_on: date | None = None
     rating: Rating | None = None
@@ -211,6 +223,19 @@ class PickOut(ORM):
     entry_id: int | None
     skipped_at: datetime | None
     item: MediaItemOut
+
+
+class ServiceLoginIn(BaseModel):
+    token: str = Field(min_length=1, max_length=2000)
+
+
+class ServiceLoginOut(BaseModel):
+    service: str
+    connected: bool
+
+
+class DirectLink(BaseModel):
+    url: str | None  # None: the service doesn't have this item; use the search link
 
 
 class Stats(BaseModel):

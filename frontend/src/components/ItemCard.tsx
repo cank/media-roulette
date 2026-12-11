@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { LogEntry, MediaItem, MediaType, ServiceLink } from "../api/types";
 import { copyText } from "../lib/clipboard";
 import { formatDate } from "../lib/dates";
+import { askSetting, linkUrl, openDirect, type ServiceAccess } from "../lib/services";
 import { genreLine } from "../lib/text";
 import { RatingBadge } from "./Rating";
 import { Take } from "./Take";
@@ -10,6 +11,7 @@ interface Props {
   item: MediaItem;
   media: MediaType;
   preferredService: string | undefined;
+  services: ServiceAccess;
   /** Called when the user heads off to listen / read (opened a service or copied the name). */
   onGo: (service: string) => void;
   /** Open the log dialog: rate / review / record a listen or read. */
@@ -17,7 +19,7 @@ interface Props {
   onEditEntry: (entry: LogEntry) => void;
 }
 
-export function ItemCard({ item, media, preferredService, onGo, onLog, onEditEntry }: Props) {
+export function ItemCard({ item, media, preferredService, services, onGo, onLog, onEditEntry }: Props) {
   const [copied, setCopied] = useState(false);
   const preferred = item.links.find((l) => l.id === preferredService) ?? item.links[0];
   const others = item.links.filter((l) => l.id !== preferred?.id);
@@ -58,13 +60,13 @@ export function ItemCard({ item, media, preferredService, onGo, onLog, onEditEnt
 
         {preferred && (
           <div className="go">
-            <ServiceButton link={preferred} primary onClick={() => onGo(preferred.id)} />
+            <ServiceButton itemId={item.id} link={preferred} primary services={services} onClick={() => onGo(preferred.id)} />
             {others.length > 0 && (
               <details className="more-services">
                 <summary>Other services</summary>
                 <div className="service-grid">
                   {others.map((l) => (
-                    <ServiceButton key={l.id} link={l} onClick={() => onGo(l.id)} />
+                    <ServiceButton key={l.id} itemId={item.id} link={l} services={services} onClick={() => onGo(l.id)} />
                   ))}
                 </div>
               </details>
@@ -106,11 +108,47 @@ export function ItemCard({ item, media, preferredService, onGo, onLog, onEditEnt
   );
 }
 
-function ServiceButton({ link, primary, onClick }: { link: ServiceLink; primary?: boolean; onClick: () => void }) {
+interface ServiceButtonProps {
+  itemId: number;
+  link: ServiceLink;
+  primary?: boolean;
+  services: ServiceAccess;
+  onClick: () => void;
+}
+
+function ServiceButton({ itemId, link, primary, services, onClick }: ServiceButtonProps) {
+  const { settings } = services;
+  const url = linkUrl(link, settings);
+  const className = `btn ${primary ? "btn-primary" : "btn-ghost"}`;
+  const label = primary ? `Open in ${link.name}` : link.name;
+  if (url === null) {
+    // The link needs something only you know (your Libby library): ask once, then go.
+    const ask = () => {
+      const value = askSetting(link);
+      if (!value) return;
+      services.saveSetting(link.id, value);
+      window.open(linkUrl(link, { ...settings, [link.id]: value })!, "_blank", "noreferrer");
+      onClick();
+    };
+    return (
+      <button type="button" className={className} onClick={ask}>
+        {label}
+      </button>
+    );
+  }
+  // Signed in (Qobuz): look the item up and open its own page instead of a search.
+  const direct = link.login && services.signedIn[link.id];
+  const go = (e: React.MouseEvent) => {
+    if (direct) {
+      e.preventDefault();
+      openDirect(itemId, link, url, (message) => services.loginFailed(link.id, message));
+    }
+    onClick();
+  };
   // A real link (not window.open) so popup blockers and mobile universal links behave.
   return (
-    <a className={`btn ${primary ? "btn-primary" : "btn-ghost"}`} href={link.url} target="_blank" rel="noreferrer" onClick={onClick}>
-      {primary ? `Open in ${link.name}` : link.name}
+    <a className={className} href={url} target="_blank" rel="noreferrer" onClick={go}>
+      {label}
     </a>
   );
 }

@@ -20,3 +20,7 @@ FETCH_USER_AGENT = os.getenv(
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/126.0 Safari/537.36",
 )
+
+# Your Qobuz login (token + app id) for opening albums directly; see services/qobuz.py.
+# Local to this machine and git-ignored.
+QOBUZ_SETTINGS = Path(os.getenv("ALBUM_QOBUZ_SETTINGS", str(BASE_DIR / "qobuz.json")))

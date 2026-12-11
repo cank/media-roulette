@@ -58,6 +58,7 @@ header h1 { font-size: 1.4rem; margin: 0; }
 .kind-switcher button.active { background: var(--accent); color: var(--accent-text); }
 .service-pref { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--muted); white-space: nowrap; }
 .service-pref span { margin: 0; font-size: .9rem; }
+.service-pref .setting-input { width: 8em; padding: 4px 8px; font-size: .9rem; }
 
 .tabs { display: flex; gap: 4px; margin: 16px 0 8px; border-bottom: 1px solid var(--border); }
 .tabs button {
@@ -140,6 +141,8 @@ table.entries input { padding: 5px 8px; }
 
 .error { color: var(--bad); }
 .success { color: var(--good); }
+.pick-banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; margin: 0 0 12px; border-radius: 8px; background: var(--warn-bg); font-size: .9rem; }
+.pick-banner > span:first-child { flex: 1; min-width: 12em; }
 .warning { background: var(--warn-bg); padding: 8px 12px; border-radius: 8px; font-size: .9rem; }
 
 .modal-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .5); display: grid; place-items: center; padding: 16px; z-index: 10; }

@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api/client";
 import type { DiaryEntry, Kind, LogEntry, MediaItem, MediaType, Source, Stats } from "./api/types";
 import { LogModal, type LogTarget } from "./components/LogModal";
-import { useReturnPrompt } from "./hooks/useReturnPrompt";
+import { usePendingPick } from "./hooks/usePendingPick";
 import { loadPrefs, savePrefs, type Prefs } from "./lib/prefs";
+import { ServiceLogin } from "./components/ServiceLogin";
+import { parseSettingValue, type ServiceAccess } from "./lib/services";
 import { FALLBACK_TYPE } from "./lib/text";
 import { Diary } from "./pages/Diary";
 import { Discover } from "./pages/Discover";
@@ -32,7 +34,10 @@ export default function App() {
   const [offline, setOffline] = useState(false);
   // The log dialog opened on purpose (Rate / Log / edit). The "welcome back" prompt is separate.
   const [logTarget, setLogTarget] = useState<LogTarget | null>(null);
-  const prompt = useReturnPrompt();
+  const pick = usePendingPick();
+  // Services you're signed in to (Qobuz), and why a direct link last failed, by service id.
+  const [signedIn, setSignedIn] = useState<Record<string, boolean>>({});
+  const [loginProblems, setLoginProblems] = useState<Record<string, string | null>>({});
 
   const setPrefs = (p: Prefs) => {
     setPrefsState(p);
@@ -43,6 +48,23 @@ export default function App() {
   const kind: Kind = prefs.kind;
   const media = useMemo(() => types.find((t) => t.kind === kind) ?? types[0] ?? FALLBACK_TYPE, [types, kind]);
   const typeFor = (k: Kind) => types.find((t) => t.kind === k) ?? media;
+  const preferredService = media.services.find((s) => s.id === prefs.services[kind]) ?? media.services[0];
+
+  useEffect(() => {
+    for (const s of media.services.filter((s) => s.login)) {
+      api.serviceLogin(s.id).then(
+        (r) => setSignedIn((m) => ({ ...m, [s.id]: r.connected })),
+        () => undefined,
+      );
+    }
+  }, [media]);
+
+  const serviceAccess: ServiceAccess = {
+    settings: prefs.serviceSettings,
+    saveSetting: (id, value) => setPrefs({ ...prefs, serviceSettings: { ...prefs.serviceSettings, [id]: value } }),
+    signedIn,
+    loginFailed: (id, message) => setLoginProblems((m) => ({ ...m, [id]: message })),
+  };
 
   useEffect(() => {
     api
@@ -95,8 +117,8 @@ export default function App() {
   };
 
   const onGo = (a: MediaItem, service: string) => {
-    // Fire and forget: the browser is already opening the service in a new tab.
-    api.createPick(a.id, service).catch(() => undefined);
+    // The browser is already opening the service in a new tab; the banner picks this up.
+    api.createPick(a.id, service).then(pick.refresh, () => undefined);
   };
 
   /** After any change to an item's diary: refresh what's on screen. */
@@ -110,8 +132,7 @@ export default function App() {
   };
 
   const onSaved = (entry: DiaryEntry) => {
-    if (logTarget === null) prompt.resolved(); // the dialog was the "welcome back" prompt
-    else prompt.refresh(); // logging from the Library may have answered the prompt too
+    pick.refresh(); // logging an item answers its pending pick
     setLogTarget(null);
     itemChanged(entry.item);
   };
@@ -127,8 +148,7 @@ export default function App() {
     setTab("discover");
   };
 
-  // A deliberate "Rate"/"Log" click takes precedence over the return prompt.
-  const target: LogTarget | null = logTarget ?? (prompt.pending ? { mode: "pick", pick: prompt.pending } : null);
+  const target = logTarget;
   const targetItem = target ? (target.mode === "pick" ? target.pick.item : target.item) : null;
 
   return (
@@ -163,7 +183,49 @@ export default function App() {
             ))}
           </select>
         </label>
+        {preferredService?.login && (
+          <ServiceLogin
+            service={preferredService}
+            signedIn={!!signedIn[preferredService.id]}
+            problem={loginProblems[preferredService.id] ?? null}
+            onChange={(connected) => {
+              setSignedIn((m) => ({ ...m, [preferredService.id]: connected }));
+              setLoginProblems((m) => ({ ...m, [preferredService.id]: null }));
+            }}
+          />
+        )}
+        {preferredService?.setting && (
+          <label className="service-pref" title={preferredService.setting.help}>
+            <span>{preferredService.setting.label}</span>
+            <input
+              className="setting-input"
+              placeholder={`e.g. ${preferredService.setting.example}`}
+              value={prefs.serviceSettings[preferredService.id] ?? ""}
+              onChange={(e) =>
+                setPrefs({
+                  ...prefs,
+                  serviceSettings: { ...prefs.serviceSettings, [preferredService.id]: parseSettingValue(e.target.value) },
+                })
+              }
+            />
+          </label>
+        )}
       </header>
+
+      {pick.pending && (
+        <div className="pick-banner" role="status">
+          <span>
+            How was <strong>{pick.pending.item.title}</strong>
+            <span className="muted"> by {pick.pending.item.creator}</span>?
+          </span>
+          <button type="button" className="btn btn-primary small" onClick={() => setLogTarget({ mode: "pick", pick: pick.pending! })}>
+            Log it
+          </button>
+          <button type="button" className="link-btn small" onClick={pick.dismiss}>
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <nav className="tabs" role="tablist">
         {TABS.map((t) => (
@@ -192,6 +254,7 @@ export default function App() {
             sources={sources}
             years={years}
             genres={genres}
+            services={serviceAccess}
             onGo={onGo}
             onLog={(a) => setLogTarget({ mode: "new", item: a })}
             onEditEntry={(a, entry) => setLogTarget({ mode: "edit", item: a, entry })}
@@ -214,15 +277,6 @@ export default function App() {
           onSaved={onSaved}
           onDeleted={onDeleted}
           onClose={() => setLogTarget(null)}
-          onLater={target.mode === "pick" ? prompt.snooze : undefined}
-          onSkip={
-            target.mode === "pick"
-              ? async () => {
-                  await prompt.skip();
-                  reload();
-                }
-              : undefined
-          }
         />
       )}
     </div>

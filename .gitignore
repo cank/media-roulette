@@ -6,3 +6,5 @@ dist/
 .pytest_cache/
 *.tsbuildinfo
 .DS_Store
+# Service logins (e.g. your Qobuz token) stay on this machine
+backend/qobuz.json

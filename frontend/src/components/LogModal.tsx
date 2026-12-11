@@ -17,16 +17,13 @@ interface Props {
   onSaved: (entry: DiaryEntry) => void;
   onDeleted?: (entry: LogEntry) => void;
   onClose: () => void;
-  /** Pick mode only: "Still listening" (close until next return) and "Didn't listen". */
-  onLater?: () => void;
-  onSkip?: () => Promise<unknown>;
 }
 
 /**
  * The Letterboxd-style "I listened to… / I read…" dialog: date, rating, review.
  * Everything is optional — saving with nothing filled in still records a listen / read.
  */
-export function LogModal({ target, media, onSaved, onDeleted, onClose, onLater, onSkip }: Props) {
+export function LogModal({ target, media, onSaved, onDeleted, onClose }: Props) {
   const item = target.mode === "pick" ? target.pick.item : target.item;
   const editing = target.mode === "edit" ? target.entry : null;
   const isPick = target.mode === "pick";
@@ -40,13 +37,12 @@ export function LogModal({ target, media, onSaved, onDeleted, onClose, onLater, 
   const [error, setError] = useState<string | null>(null);
 
   const earlier = item.entries.filter((e) => e.id !== editing?.id);
-  const dismiss = isPick ? onLater ?? onClose : onClose;
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && dismiss();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dismiss]);
+  }, [onClose]);
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -80,7 +76,7 @@ export function LogModal({ target, media, onSaved, onDeleted, onClose, onLater, 
   };
 
   return (
-    <div className="modal-backdrop" role="presentation" onClick={dismiss}>
+    <div className="modal-backdrop" role="presentation" onClick={onClose}>
       <form
         className="modal log-modal"
         role="dialog"
@@ -89,7 +85,7 @@ export function LogModal({ target, media, onSaved, onDeleted, onClose, onLater, 
         onClick={(e) => e.stopPropagation()}
         onSubmit={save}
       >
-        <p className="eyebrow">{isPick ? "Welcome back" : editing ? "Edit diary entry" : `Log a ${media.noun_verb}`}</p>
+        <p className="eyebrow">{editing ? "Edit diary entry" : `Log a ${media.noun_verb}`}</p>
         <h2 id="log-title">{isPick ? "How was it?" : `I ${media.past}…`}</h2>
         <p className="modal-album">
           <strong>{item.title}</strong>
@@ -142,22 +138,9 @@ export function LogModal({ target, media, onSaved, onDeleted, onClose, onLater, 
               Delete
             </button>
           )}
-          {isPick ? (
-            <>
-              <button type="button" className="link-btn" disabled={busy} onClick={onLater ?? onClose}>
-                Still {media.gerund}
-              </button>
-              {onSkip && (
-                <button type="button" className="link-btn" disabled={busy} onClick={() => run(onSkip)}>
-                  Didn't {media.verb}
-                </button>
-              )}
-            </>
-          ) : (
-            <button type="button" className="link-btn" disabled={busy} onClick={onClose}>
-              Cancel
-            </button>
-          )}
+          <button type="button" className="link-btn" disabled={busy} onClick={onClose}>
+            Cancel
+          </button>
           <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? "Saving…" : "Save"}
           </button>

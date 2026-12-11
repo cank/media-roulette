@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from . import config
 from .database import get_db, init_db
 from .models import LogEntry, MediaItem, Source
-from .routers import entries, items, picks, sources
+from .routers import entries, items, picks, services, sources
 from .schemas import Kind, MediaTypeOut, Stats
 from .serializers import media_types_out
 
@@ -30,6 +30,7 @@ app.include_router(sources.router)
 app.include_router(items.router)
 app.include_router(picks.router)
 app.include_router(entries.router)
+app.include_router(services.router)
 
 
 @app.get("/api/health")

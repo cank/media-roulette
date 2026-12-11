@@ -105,6 +105,13 @@ export const api = {
   createPick: (item_id: number, service: string) => request<Pick>("POST", "/api/picks", { body: { item_id, service } }),
   pendingPick: () => request<Pick | null>("GET", "/api/picks/pending"),
   skipPick: (id: number) => request<Pick>("POST", `/api/picks/${id}/skip`),
+
+  // signing in to services (Qobuz): kept on the backend's machine only
+  serviceLogin: (service: string) => request<{ connected: boolean }>("GET", `/api/services/${service}/login`),
+  serviceSignIn: (service: string, token: string) =>
+    request<{ connected: boolean }>("PUT", `/api/services/${service}/login`, { body: { token } }),
+  serviceSignOut: (service: string) => request<{ connected: boolean }>("DELETE", `/api/services/${service}/login`),
+  directLink: (itemId: number, service: string) => request<{ url: string | null }>("GET", `/api/items/${itemId}/direct/${service}`),
   history: (limit = 50) => request<Pick[]>("GET", "/api/picks", { query: { limit } }),
 
   // log entries (the diary)

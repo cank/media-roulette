@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from .media_types import MEDIA_TYPES, MediaType, media_type
+from .media_types import MEDIA_TYPES, MediaType, ServiceSetting, media_type
 from .models import LogEntry, MediaItem, Pick, Source
 from .schemas import (
     AppearanceOut,
@@ -12,6 +12,7 @@ from .schemas import (
     MediaTypeOut,
     PickOut,
     ServiceLink,
+    ServiceSettingOut,
     SourceOut,
 )
 
@@ -28,9 +29,23 @@ def media_type_out(m: MediaType) -> MediaTypeOut:
         gerund=m.gerund,
         noun_verb=m.noun_verb,
         again=m.again,
-        services=[ServiceLink(id=s.id, name=s.name, url=s.url) for s in m.services],
+        services=[
+            ServiceLink(
+                id=s.id,
+                name=s.name,
+                url=s.url,
+                setting=_setting(s.setting),
+                login=s.login_help is not None,
+                login_help=s.login_help,
+            )
+            for s in m.services
+        ],
         has_fiction=m.has_fiction,
     )
+
+
+def _setting(s: ServiceSetting | None) -> ServiceSettingOut | None:
+    return ServiceSettingOut(key=s.key, label=s.label, help=s.help, example=s.example) if s else None
 
 
 def media_types_out() -> list[MediaTypeOut]:
@@ -82,7 +97,7 @@ def item_out(item: MediaItem) -> MediaItemOut:
         log_count=len(entries),
         last_consumed_on=max(dated) if dated else None,
         entries=[entry_out(e) for e in entries],
-        links=[ServiceLink(**link) for link in mt.links_for(item.creator, item.title)],
+        links=[ServiceLink(**{**link, "setting": _setting(link["setting"])}) for link in mt.links_for(item.creator, item.title)],
         search_text=mt.search_text(item.creator, item.title),
     )
 

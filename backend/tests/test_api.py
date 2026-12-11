@@ -366,3 +366,14 @@ def test_edit_genre_and_fiction(client):
     album = _items(client, kind="album")[0]
     assert client.patch(f"/api/items/{album['id']}", json={"genre": "Pop"}).json()["genre"] == "Pop"
     assert client.patch(f"/api/items/{album['id']}", json={"fiction": True}).status_code == 422
+
+
+def test_libby_link_leaves_the_library_for_the_app(client):
+    _import(client, "https://example.com/b", [{"creator": "Annie Jacobsen", "title": "Biological War"}], kind="book")
+    libby = next(l for l in _items(client, kind="book")[0]["links"] if l["id"] == "libby")
+    assert libby["url"] == "https://libbyapp.com/search/{library}/search/query-Annie%20Jacobsen%20Biological%20War/page-1"
+    assert libby["setting"]["key"] == "library"
+    book_type = client.get("/api/media-types").json()[1]
+    assert next(s for s in book_type["services"] if s["id"] == "libby")["setting"]["label"] == "Libby library"
+    spotify = next(s for s in client.get("/api/media-types").json()[0]["services"] if s["id"] == "spotify")
+    assert spotify["setting"] is None

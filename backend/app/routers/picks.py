@@ -1,9 +1,9 @@
 """Picks: 'I went off to listen to / read this', answered later by logging it.
 
 Flow: the client POSTs a pick when the user opens an item in a service (or copies its name).
-When the user comes back to the app, the client asks for GET /api/picks/pending and shows the
-log dialog; saving it (POST /api/entries with pick_id) resolves the pick. Keeping the pending
-pick on the server means the prompt survives a reload, a closed tab, or switching devices.
+The client shows GET /api/picks/pending as a "How was it?" banner; logging it (POST
+/api/entries with pick_id) resolves the pick, and dismissing it skips it. Keeping the pending
+pick on the server means the banner survives a reload, a closed tab, or switching devices.
 """
 
 from datetime import datetime, timezone

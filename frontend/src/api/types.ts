@@ -3,10 +3,21 @@
 /** A media kind: "album", "book", … — see GET /api/media-types. */
 export type Kind = string;
 
+/** Something a service's links need from the user, e.g. which library they use Libby with. */
+export interface ServiceSetting {
+  key: string; // the {key} placeholder in the link's url
+  label: string;
+  help: string;
+  example: string; // placeholder: "lapl"
+}
+
 export interface ServiceLink {
   id: string;
   name: string;
   url: string;
+  setting: ServiceSetting | null; // see lib/services.ts
+  login: boolean; // signing in lets the app open items directly (Qobuz)
+  login_help?: string | null; // how to get the token (media types only)
 }
 
 /** Everything the UI needs to present one kind of media (words + services). */

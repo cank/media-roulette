@@ -15,10 +15,28 @@ from urllib.parse import quote, quote_plus
 
 
 @dataclass(frozen=True)
+class ServiceSetting:
+    """Something a service's links need from the user, e.g. which library they use Libby with.
+
+    The value lives with the user's other per-device preferences, not on the server: links are
+    sent with a `{key}` placeholder that the app fills in.
+    """
+
+    key: str  # placeholder name in the url template: "library"
+    label: str  # "Libby library"
+    help: str  # how to find the value
+    example: str  # a sample value, shown as a placeholder
+
+
+@dataclass(frozen=True)
 class Service:
     id: str
     name: str
     url: str  # template: {q} = URL-encoded "creator title", {q_path} = path-safe variant
+    setting: ServiceSetting | None = None
+    # Set when signing in lets the app open items directly instead of searching (Qobuz):
+    # how to get the login token. See routers/services.py.
+    login_help: str | None = None
 
 
 @dataclass(frozen=True)
@@ -42,7 +60,19 @@ class MediaType:
     def links_for(self, creator: str, title: str) -> list[dict]:
         query = f"{creator} {title}"
         q, q_path = quote_plus(query), quote(query, safe="")
-        return [{"id": s.id, "name": s.name, "url": s.url.format(q=q, q_path=q_path)} for s in self.services]
+        links = []
+        for s in self.services:
+            keep = {s.setting.key: f"{{{s.setting.key}}}"} if s.setting else {}  # left for the app to fill
+            links.append(
+                {
+                    "id": s.id,
+                    "name": s.name,
+                    "url": s.url.format(q=q, q_path=q_path, **keep),
+                    "setting": s.setting,
+                    "login": s.login_help is not None,
+                }
+            )
+        return links
 
 
 MUSIC = MediaType(
@@ -61,6 +91,15 @@ MUSIC = MediaType(
         Service("apple", "Apple Music", "https://music.apple.com/us/search?term={q}"),
         Service("youtube", "YouTube Music", "https://music.youtube.com/search?q={q}"),
         Service("tidal", "Tidal", "https://listen.tidal.com/search/albums?q={q}"),
+        # The web player's search needs a signed-in API token; the store's search doesn't, and its
+        # album pages open in the Qobuz app.
+        Service(
+            "qobuz",
+            "Qobuz",
+            "https://www.qobuz.com/us-en/search/albums/{q_path}",
+            login_help="Sign in at play.qobuz.com, open your browser's developer tools (Network tab), click any "
+            "request to www.qobuz.com/api.json, and copy its X-User-Auth-Token header.",
+        ),
         Service("deezer", "Deezer", "https://www.deezer.com/search/{q_path}/album"),
         Service("amazon", "Amazon Music", "https://music.amazon.com/search/{q_path}?filter=IsLibrary%7Cfalse&sc=none"),
         Service("bandcamp", "Bandcamp", "https://bandcamp.com/search?q={q}&item_type=a"),
@@ -86,7 +125,19 @@ BOOKS = MediaType(
         Service("kobo", "Kobo", "https://www.kobo.com/us/en/search?query={q}"),
         Service("kindle", "Amazon / Kindle", "https://www.amazon.com/s?k={q}&i=stripbooks"),
         Service("audible", "Audible", "https://www.audible.com/search?keywords={q}"),
-        Service("libby", "Libby", "https://libbyapp.com/search/library/search/query-{q}/page-1"),
+        Service(
+            "libby",
+            "Libby",
+            # {library} is the library's Libby code ("lapl"); without one Libby asks which library.
+            "https://libbyapp.com/search/{library}/search/query-{q_path}/page-1",
+            ServiceSetting(
+                key="library",
+                label="Libby library",
+                help="Your library's code in Libby: open your library in Libby and copy the word after "
+                "libbyapp.com/library/ in the address (e.g. lapl). Pasting the whole address works too.",
+                example="lapl",
+            ),
+        ),
     ),
     has_fiction=True,
 )

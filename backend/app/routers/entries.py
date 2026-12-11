@@ -1,7 +1,7 @@
 """Log entries: the listening diary (Letterboxd-style).
 
 An entry records one listen / read of an item: the date, a rating (loved / liked / disliked),
-and a review. Logging can start from the "welcome back" prompt (then it answers a Pick) or
+and a review. Logging can start from the "How was it?" banner (then it answers a Pick) or
 from anywhere an item is shown, such as the Library.
 """
 
@@ -58,7 +58,7 @@ def create_entry(body: LogEntryCreate, db: Session = Depends(get_db)) -> DiaryEn
         if pick.entry_id is not None:
             raise HTTPException(409, "That pick has already been logged")
     else:
-        # Logging from the Library while the prompt for this item is pending answers it too.
+        # Logging from the Library while this item's pick is pending answers it too.
         pick = db.scalar(
             select(Pick)
             .where(Pick.item_id == item.id, Pick.entry_id.is_(None), Pick.skipped_at.is_(None))
@@ -116,7 +116,7 @@ def delete_entry(entry_id: int, db: Session = Depends(get_db)) -> None:
     if entry is None:
         raise HTTPException(404, "Entry not found")
     if entry.pick is not None:
-        # Don't resurrect the "how was it?" prompt for a listen the user chose to remove.
+        # Don't resurrect the "How was it?" banner for a listen the user chose to remove.
         entry.pick.entry_id = None
         entry.pick.skipped_at = entry.pick.skipped_at or datetime.now(timezone.utc)
     db.delete(entry)
