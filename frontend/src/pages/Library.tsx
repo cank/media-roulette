@@ -1,29 +1,34 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
-import type { Album, RatedFilter, Source } from "../api/types";
+import type { MediaItem, MediaType, SortOrder, Source, StatusFilter } from "../api/types";
 import { SourceYearFilters } from "../components/Filters";
+import { Take } from "../components/Take";
+import { cap } from "../lib/text";
 
 interface Props {
+  media: MediaType;
   sources: Source[];
   years: number[];
-  onOpen: (album: Album) => void;
+  onOpen: (item: MediaItem) => void;
+  onLog: (item: MediaItem) => void;
   version: number; // bump to reload after imports/ratings
 }
 
 const PAGE = 50;
 
-export function Library({ sources, years, onOpen, version }: Props) {
+export function Library({ media, sources, years, onOpen, onLog, version }: Props) {
   const [q, setQ] = useState("");
-  const [rated, setRated] = useState<RatedFilter>("any");
+  const [status, setStatus] = useState<StatusFilter>("any");
+  const [sort, setSort] = useState<SortOrder>("creator");
   const [sourceId, setSourceId] = useState<number | null>(null);
   const [year, setYear] = useState<number | null>(null);
-  const [items, setItems] = useState<Album[]>([]);
+  const [items, setItems] = useState<MediaItem[]>([]);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const load = async (offset: number) => {
     try {
-      const page = await api.albums({ q, rated, source_id: sourceId, year, limit: PAGE, offset });
+      const page = await api.items({ kind: media.kind, q, status, sort, source_id: sourceId, year, limit: PAGE, offset });
       setItems((prev) => (offset === 0 ? page.items : [...prev, ...page.items]));
       setTotal(page.total);
       setError(null);
@@ -36,11 +41,17 @@ export function Library({ sources, years, onOpen, version }: Props) {
     const t = setTimeout(() => load(0), 200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, rated, sourceId, year, version]);
+  }, [media.kind, q, status, sort, sourceId, year, version]);
 
-  const remove = async (a: Album) => {
-    if (!confirm(`Remove “${a.title}” by ${a.artist} from your library?`)) return;
-    await api.deleteAlbum(a.id);
+  // Filters that belong to another kind's lists don't carry over.
+  useEffect(() => {
+    setSourceId(null);
+    setYear(null);
+  }, [media.kind]);
+
+  const remove = async (a: MediaItem) => {
+    if (!confirm(`Remove “${a.title}” by ${a.creator} from your library?`)) return;
+    await api.deleteItem(a.id);
     setItems((xs) => xs.filter((x) => x.id !== a.id));
     setTotal((t) => t - 1);
   };
@@ -50,23 +61,34 @@ export function Library({ sources, years, onOpen, version }: Props) {
       <div className="filters">
         <label className="grow">
           <span>Search</span>
-          <input type="search" placeholder="Artist or album" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" placeholder={`${media.creator_label} or title`} value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         <SourceYearFilters sources={sources} years={years} sourceId={sourceId} year={year} onSource={setSourceId} onYear={setYear} />
         <label>
-          <span>Rating</span>
-          <select value={rated} onChange={(e) => setRated(e.target.value as RatedFilter)}>
+          <span>Status</span>
+          <select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
             <option value="any">All</option>
-            <option value="unrated">Not rated</option>
-            <option value="up">👍 Liked</option>
-            <option value="down">👎 Disliked</option>
+            <option value="unlogged">Not {media.past} yet</option>
+            <option value="logged">{cap(media.past)}</option>
+            <option value="loved">♥ Loved</option>
+            <option value="liked">👍 Liked</option>
+            <option value="disliked">👎 Disliked</option>
+            <option value="unrated">{cap(media.past)}, not rated</option>
+          </select>
+        </label>
+        <label>
+          <span>Sort by</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value as SortOrder)}>
+            <option value="creator">{media.creator_label}</option>
+            <option value="rating">Highest rated</option>
+            <option value="recent">Recently {media.past}</option>
           </select>
         </label>
       </div>
 
       {error && <p className="error">{error}</p>}
       <p className="muted">
-        {total} album{total === 1 ? "" : "s"}
+        {total} {total === 1 ? media.noun : media.noun_plural}
       </p>
 
       <ul className="library">
@@ -74,20 +96,19 @@ export function Library({ sources, years, onOpen, version }: Props) {
           <li key={a.id}>
             <div className="lib-main">
               <strong>{a.title}</strong>
-              <span>{a.artist}</span>
+              <span>{a.creator}</span>
               <span className="muted small">
                 {a.release_year ?? "—"} ·{" "}
                 {a.appearances.map((ap) => `${ap.site_name}${ap.rank ? ` #${ap.rank}` : ""}`).join(", ")}
               </span>
+              <Take item={a} media={media} />
             </div>
             <div className="lib-side">
-              {(a.thumbs_up > 0 || a.thumbs_down > 0) && (
-                <span className="small">
-                  {a.last_rating === 1 ? "👍" : "👎"}
-                </span>
-              )}
+              <button className="btn btn-ghost small" onClick={() => onLog(a)} aria-label={`Rate or log ${a.title}`} title={`Rate, review, log a ${media.noun_verb}`}>
+                {a.log_count ? "✎ Log" : "Rate"}
+              </button>
               <button className="btn btn-ghost small" onClick={() => onOpen(a)}>
-                Listen
+                {cap(media.verb)}
               </button>
               <button className="link-btn small" onClick={() => remove(a)} aria-label={`Remove ${a.title}`}>
                 ✕

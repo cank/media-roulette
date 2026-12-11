@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { api } from "../api/client";
-import type { Entry, ImportResult, ParsePreview, Source } from "../api/types";
+import type { Entry, ImportResult, MediaType, ParsePreview, Source } from "../api/types";
+import { cap } from "../lib/text";
 
 interface Props {
+  media: MediaType;
   sources: Source[];
   onChanged: () => void;
 }
 
-export function Import({ sources, onChanged }: Props) {
+export function Import({ media, sources, onChanged }: Props) {
   const [url, setUrl] = useState("");
   const [paste, setPaste] = useState("");
   const [showPaste, setShowPaste] = useState(false);
@@ -23,7 +25,7 @@ export function Import({ sources, onChanged }: Props) {
     setError(null);
     setResult(null);
     try {
-      const p = await api.previewSource(url.trim(), showPaste ? paste : undefined);
+      const p = await api.previewSource(url.trim(), media.kind, showPaste ? paste : undefined);
       setPreview(p);
       setEntries(p.entries);
       if (!p.entries.length && !showPaste) setShowPaste(true);
@@ -37,12 +39,13 @@ export function Import({ sources, onChanged }: Props) {
 
   const save = async () => {
     if (!preview) return;
-    const clean = entries.filter((x) => x.artist.trim() && x.title.trim());
+    const clean = entries.filter((x) => x.creator.trim() && x.title.trim());
     setBusy(true);
     setError(null);
     try {
       const r = await api.importSource({
         url: preview.url,
+        kind: media.kind,
         site_name: preview.site_name,
         list_title: preview.list_title,
         list_year: preview.list_year,
@@ -66,7 +69,7 @@ export function Import({ sources, onChanged }: Props) {
   const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
   const removeSource = async (s: Source) => {
-    if (!confirm(`Remove “${s.list_title}”? Albums that are only on this list (and you haven't rated) are removed too.`)) return;
+    if (!confirm(`Remove “${s.list_title}”? ${cap(media.noun_plural)} that are only on this list (and you haven't logged) are removed too.`)) return;
     await api.deleteSource(s.id);
     onChanged();
   };
@@ -74,8 +77,8 @@ export function Import({ sources, onChanged }: Props) {
   return (
     <section className="import">
       <form onSubmit={find} className="card">
-        <h2>Import a list</h2>
-        <p className="muted">Paste the link to a page like “The 50 Best Albums of 2025”.</p>
+        <h2>Import a {media.label.toLowerCase()} list</h2>
+        <p className="muted">Paste the link to a page like “The 50 Best {cap(media.noun_plural)} of 2025”.</p>
         <div className="row">
           <input
             type="url"
@@ -86,7 +89,7 @@ export function Import({ sources, onChanged }: Props) {
             className="grow"
           />
           <button className="btn btn-primary" disabled={busy}>
-            {busy && !preview ? "Reading…" : "Find albums"}
+            {busy && !preview ? "Reading…" : `Find ${media.noun_plural}`}
           </button>
         </div>
         <button type="button" className="link-btn small" onClick={() => setShowPaste((s) => !s)}>
@@ -95,7 +98,7 @@ export function Import({ sources, onChanged }: Props) {
         {showPaste && (
           <textarea
             rows={8}
-            placeholder={"Select the list on the page in your browser, copy, and paste here.\n\n1. Artist – Album\n2. Artist – Album\n…"}
+            placeholder={`Select the list on the page in your browser, copy, and paste here.\n\n1. ${media.creator_label} – ${cap(media.noun)}\n2. ${media.creator_label} – ${cap(media.noun)}\n…`}
             value={paste}
             onChange={(e) => setPaste(e.target.value)}
           />
@@ -105,8 +108,8 @@ export function Import({ sources, onChanged }: Props) {
       {error && <p className="error">{error}</p>}
       {result && (
         <p className="success">
-          Saved “{result.source.list_title}”: {result.albums_created} new album{result.albums_created === 1 ? "" : "s"},{" "}
-          {result.albums_matched} already in your library from other lists.
+          Saved “{result.source.list_title}”: {result.items_created} new {result.items_created === 1 ? media.noun : media.noun_plural},{" "}
+          {result.items_matched} already in your library from other lists.
         </p>
       )}
 
@@ -137,7 +140,7 @@ export function Import({ sources, onChanged }: Props) {
             </p>
           ))}
           <p className="muted small">
-            Found {entries.length} albums (method: {preview.strategy}). Fix anything that looks wrong.
+            Found {entries.length} {media.noun_plural} (method: {preview.strategy}). Fix anything that looks wrong.
           </p>
 
           <div className="table-wrap">
@@ -145,8 +148,8 @@ export function Import({ sources, onChanged }: Props) {
               <thead>
                 <tr>
                   <th>Rank</th>
-                  <th>Artist</th>
-                  <th>Album</th>
+                  <th>{media.creator_label}</th>
+                  <th>Title</th>
                   <th>Year</th>
                   <th />
                 </tr>
@@ -158,7 +161,7 @@ export function Import({ sources, onChanged }: Props) {
                       <input inputMode="numeric" value={x.rank ?? ""} onChange={(e) => edit(i, { rank: num(e.target.value) })} />
                     </td>
                     <td>
-                      <input value={x.artist} onChange={(e) => edit(i, { artist: e.target.value })} />
+                      <input value={x.creator} onChange={(e) => edit(i, { creator: e.target.value })} />
                     </td>
                     <td>
                       <input value={x.title} onChange={(e) => edit(i, { title: e.target.value })} />
@@ -183,7 +186,7 @@ export function Import({ sources, onChanged }: Props) {
           <div className="row">
             <button
               className="btn btn-ghost"
-              onClick={() => setEntries((xs) => [...xs, { artist: "", title: "", rank: null, release_year: preview.list_year }])}
+              onClick={() => setEntries((xs) => [...xs, { creator: "", title: "", rank: null, release_year: preview.list_year }])}
             >
               + Add row
             </button>
@@ -192,14 +195,14 @@ export function Import({ sources, onChanged }: Props) {
               Cancel
             </button>
             <button className="btn btn-primary" onClick={save} disabled={busy || !entries.length || !preview.list_title.trim()}>
-              Save {entries.length} albums
+              Save {entries.length} {media.noun_plural}
             </button>
           </div>
         </div>
       )}
 
       <div className="card">
-        <h3>Your lists</h3>
+        <h3>Your {media.label.toLowerCase()} lists</h3>
         {sources.length === 0 && <p className="muted">None yet.</p>}
         <ul className="sources">
           {sources.map((s) => (
@@ -210,7 +213,7 @@ export function Import({ sources, onChanged }: Props) {
                 </a>
                 <span className="muted small">
                   {" "}
-                  {s.site_name} · {s.album_count} albums{s.list_year ? ` · ${s.list_year}` : ""}
+                  {s.site_name} · {s.item_count} {media.noun_plural}{s.list_year ? ` · ${s.list_year}` : ""}
                 </span>
               </div>
               <button className="link-btn small" onClick={() => removeSource(s)}>

@@ -3,7 +3,7 @@ import { api } from "../api/client";
 import type { Pick } from "../api/types";
 
 /**
- * Shows the thumbs up/down prompt when the user comes back to the app.
+ * Shows the "how was it?" log dialog when the user comes back to the app.
  *
  * "Coming back" = the tab becomes visible again or the window regains focus (switching to a
  * desktop Spotify app and back only fires focus, not visibilitychange). The pending pick lives
@@ -52,12 +52,8 @@ export function useReturnPrompt() {
     pending: visible,
     /** Close the prompt until the user leaves and comes back again. */
     snooze: () => pending && setSnoozedId(pending.id),
-    rate: async (rating: "up" | "down") => {
-      if (!pending) return null;
-      const done = await api.ratePick(pending.id, rating);
-      setPending(null);
-      return done;
-    },
+    /** The pending pick was logged (POST /api/entries with pick_id) — drop the prompt. */
+    resolved: () => setPending(null),
     skip: async () => {
       if (!pending) return;
       await api.skipPick(pending.id);

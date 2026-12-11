@@ -1,18 +1,22 @@
 // Small per-device preferences. Wrapped so a mobile app can swap in AsyncStorage.
+import type { Kind } from "../api/types";
+
 const KEY = "mediaRoulette.prefs";
 
 export interface Prefs {
-  service: string; // preferred music service id
-  includeRated: boolean;
+  kind: Kind; // which media you're looking at: "album", "book", …
+  services: Record<Kind, string>; // preferred service per kind, e.g. { album: "spotify", book: "goodreads" }
+  includeLogged: boolean; // offer items already in the diary when pulling at random
   sourceId: number | null;
   year: number | null;
 }
 
-const DEFAULTS: Prefs = { service: "spotify", includeRated: false, sourceId: null, year: null };
+const DEFAULTS: Prefs = { kind: "album", services: {}, includeLogged: false, sourceId: null, year: null };
 
 export function loadPrefs(): Prefs {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    return { ...DEFAULTS, ...saved, services: { ...(saved.services ?? {}) } };
   } catch {
     return DEFAULTS;
   }

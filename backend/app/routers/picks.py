@@ -1,9 +1,9 @@
-"""Picks: 'I went to listen to this album', followed later by a thumbs up/down.
+"""Picks: 'I went off to listen to / read this', answered later by logging it.
 
-Flow: the client POSTs a pick when the user opens an album in a service (or copies its name).
+Flow: the client POSTs a pick when the user opens an item in a service (or copies its name).
 When the user comes back to the app, the client asks for GET /api/picks/pending and shows the
-rating prompt. Keeping the pending pick on the server means the prompt survives a reload,
-a closed tab, or switching devices.
+log dialog; saving it (POST /api/entries with pick_id) resolves the pick. Keeping the pending
+pick on the server means the prompt survives a reload, a closed tab, or switching devices.
 """
 
 from datetime import datetime, timezone
@@ -13,33 +13,33 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
-from ..models import Album, Pick
-from ..schemas import PickCreate, PickOut, RatingIn
+from ..models import MediaItem, Pick
+from ..schemas import PickCreate, PickOut
 from ..serializers import pick_out
 
 router = APIRouter(prefix="/api/picks", tags=["picks"])
 
 
 def _pending_q():
-    return select(Pick).where(Pick.rating.is_(None), Pick.skipped_at.is_(None))
+    return select(Pick).where(Pick.entry_id.is_(None), Pick.skipped_at.is_(None))
 
 
 @router.post("", response_model=PickOut, status_code=201)
 def create_pick(body: PickCreate, db: Session = Depends(get_db)) -> PickOut:
-    album = db.get(Album, body.album_id)
-    if album is None:
-        raise HTTPException(404, "Album not found")
+    item = db.get(MediaItem, body.item_id)
+    if item is None:
+        raise HTTPException(404, "Item not found")
     now = datetime.now(timezone.utc)
     pick = None
     for p in db.scalars(_pending_q()).all():
-        if p.album_id == album.id and pick is None:
-            pick = p  # opening the same album again: reuse its pending pick
+        if p.item_id == item.id and pick is None:
+            pick = p  # opening the same item again: reuse its pending pick
             pick.service = body.service or pick.service
             pick.opened_at = now
         else:
             p.skipped_at = now  # moved on without rating the previous one
     if pick is None:
-        pick = Pick(album_id=album.id, service=body.service, opened_at=now)
+        pick = Pick(item_id=item.id, service=body.service, opened_at=now)
         db.add(pick)
     db.commit()
     db.refresh(pick)
@@ -52,24 +52,12 @@ def pending(db: Session = Depends(get_db)) -> PickOut | None:
     return pick_out(pick) if pick else None
 
 
-@router.post("/{pick_id}/rating", response_model=PickOut)
-def rate(pick_id: int, body: RatingIn, db: Session = Depends(get_db)) -> PickOut:
-    pick = db.get(Pick, pick_id)
-    if pick is None:
-        raise HTTPException(404, "Pick not found")
-    pick.rating = 1 if body.rating == "up" else -1
-    pick.rated_at = datetime.now(timezone.utc)
-    pick.skipped_at = None
-    db.commit()
-    return pick_out(pick)
-
-
 @router.post("/{pick_id}/skip", response_model=PickOut)
 def skip(pick_id: int, db: Session = Depends(get_db)) -> PickOut:
     pick = db.get(Pick, pick_id)
     if pick is None:
         raise HTTPException(404, "Pick not found")
-    if pick.rating is None:
+    if pick.entry_id is None:
         pick.skipped_at = datetime.now(timezone.utc)
         db.commit()
     return pick_out(pick)

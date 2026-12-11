@@ -1,13 +1,52 @@
 """Pydantic request/response models (the API contract the web and future mobile apps share)."""
 
-from datetime import datetime
-from typing import Literal
+from datetime import date, datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, HttpUrl
+
+from .media_types import DEFAULT_KIND, media_type
 
 
 class ORM(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
+
+def _known_kind(v: str) -> str:
+    media_type(v)  # raises ValueError for unknown kinds -> 422
+    return v
+
+
+# A media kind: "album", "book", … (see media_types.py).
+Kind = Annotated[str, AfterValidator(_known_kind)]
+
+# The one rating scale: three tiers, or no rating at all.
+Rating = Literal["loved", "liked", "disliked"]
+
+
+# ---------- media types ----------
+
+
+class ServiceLink(BaseModel):
+    id: str
+    name: str
+    url: str
+
+
+class MediaTypeOut(BaseModel):
+    """Everything the UI needs to present one kind of media."""
+
+    kind: str
+    label: str
+    noun: str
+    noun_plural: str
+    creator_label: str
+    verb: str
+    past: str
+    gerund: str
+    noun_verb: str
+    again: str
+    services: list[ServiceLink]  # url is the template; {q} = search query
 
 
 # ---------- sources ----------
@@ -15,16 +54,17 @@ class ORM(BaseModel):
 
 class SourceOut(ORM):
     id: int
+    kind: str
     url: str
     site_name: str
     list_title: str
     list_year: int | None
     imported_at: datetime
-    album_count: int = 0
+    item_count: int = 0
 
 
 class ParsedEntry(BaseModel):
-    artist: str = Field(min_length=1, max_length=300)
+    creator: str = Field(min_length=1, max_length=300)
     title: str = Field(min_length=1, max_length=300)
     release_year: int | None = Field(default=None, ge=1900, le=2100)
     rank: int | None = Field(default=None, ge=1)
@@ -32,6 +72,7 @@ class ParsedEntry(BaseModel):
 
 class ParseRequest(BaseModel):
     url: HttpUrl
+    kind: Kind = DEFAULT_KIND  # what the list is of; tunes the parser ("Title by Author" …)
     # Optional raw HTML or plain text, for pages that block scrapers or render with JavaScript.
     # When given, the URL is only used as the list's identity and is not fetched.
     content: str | None = None
@@ -39,6 +80,7 @@ class ParseRequest(BaseModel):
 
 class ParsePreview(BaseModel):
     url: str
+    kind: str
     site_name: str
     list_title: str
     list_year: int | None
@@ -49,6 +91,7 @@ class ParsePreview(BaseModel):
 
 class ImportRequest(BaseModel):
     url: HttpUrl
+    kind: Kind = DEFAULT_KIND
     site_name: str | None = None
     list_title: str = Field(min_length=1, max_length=500)
     list_year: int | None = Field(default=None, ge=1900, le=2100)
@@ -57,11 +100,11 @@ class ImportRequest(BaseModel):
 
 class ImportResult(BaseModel):
     source: SourceOut
-    albums_created: int
-    albums_matched: int
+    items_created: int
+    items_matched: int
 
 
-# ---------- albums ----------
+# ---------- items ----------
 
 
 class AppearanceOut(ORM):
@@ -72,35 +115,78 @@ class AppearanceOut(ORM):
     rank: int | None
 
 
-class ServiceLink(BaseModel):
-    id: str
-    name: str
-    url: str
+class LogEntryOut(ORM):
+    """One listen / read: Letterboxd-style diary entry."""
 
-
-class AlbumOut(ORM):
     id: int
-    artist: str
+    item_id: int
+    consumed_on: date | None
+    rating: Rating | None
+    review: str
+    created_at: datetime
+    updated_at: datetime
+
+
+class MediaItemOut(ORM):
+    id: int
+    kind: str
+    creator: str
     title: str
     release_year: int | None
     appearances: list[AppearanceOut]
-    thumbs_up: int
-    thumbs_down: int
-    last_rating: Literal[1, -1] | None
+    # Your current take: the most recent entry's rating (repeats replace it).
+    rating: Rating | None = None
+    log_count: int = 0
+    last_consumed_on: date | None = None
+    entries: list[LogEntryOut] = []  # newest first
     links: list[ServiceLink]
-    search_text: str  # "Artist – Title", for the copy-to-clipboard fallback
+    search_text: str  # "Creator – Title", for the copy-to-clipboard fallback
 
 
-class AlbumPage(BaseModel):
-    items: list[AlbumOut]
+class ItemPage(BaseModel):
+    items: list[MediaItemOut]
     total: int
 
 
-# ---------- picks / ratings ----------
+class ItemUpdate(BaseModel):
+    creator: str | None = Field(default=None, min_length=1, max_length=300)
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    release_year: int | None = Field(default=None, ge=1900, le=2100)
+
+
+# ---------- log entries (diary) ----------
+
+
+class LogEntryCreate(BaseModel):
+    item_id: int
+    # The pending pick this answers, if any. Left out, a pending pick for the same item is
+    # resolved automatically, so logging from the Library also clears the "welcome back" prompt.
+    pick_id: int | None = None
+    consumed_on: date | None = None
+    rating: Rating | None = None
+    review: str = Field(default="", max_length=20000)
+
+
+class LogEntryUpdate(BaseModel):
+    consumed_on: date | None = None
+    rating: Rating | None = None
+    review: str | None = Field(default=None, max_length=20000)
+
+
+class DiaryEntryOut(LogEntryOut):
+    item: MediaItemOut
+
+
+class DiaryPage(BaseModel):
+    items: list[DiaryEntryOut]
+    total: int
+
+
+# ---------- picks ----------
 
 
 class PickCreate(BaseModel):
-    album_id: int
+    item_id: int
     service: str | None = Field(default=None, max_length=50)
 
 
@@ -108,25 +194,18 @@ class PickOut(ORM):
     id: int
     service: str | None
     opened_at: datetime
-    rating: int | None
-    rated_at: datetime | None
+    entry_id: int | None
     skipped_at: datetime | None
-    album: AlbumOut
-
-
-class RatingIn(BaseModel):
-    rating: Literal["up", "down"]
+    item: MediaItemOut
 
 
 class Stats(BaseModel):
-    albums: int
+    kind: str | None  # None = every kind
+    items: int
     sources: int
-    rated: int
-    thumbs_up: int
-    thumbs_down: int
-
-
-class AlbumUpdate(BaseModel):
-    artist: str | None = Field(default=None, min_length=1, max_length=300)
-    title: str | None = Field(default=None, min_length=1, max_length=300)
-    release_year: int | None = Field(default=None, ge=1900, le=2100)
+    logged: int  # items with at least one entry
+    entries: int
+    # Items by current (latest-entry) rating.
+    loved: int
+    liked: int
+    disliked: int

@@ -15,7 +15,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.bootstrap import bootstrap, load_manifest, parse_seed
-from app.models import Album, Pick, Source
+from app.models import LogEntry, MediaItem, Source
 from app.schemas import ImportRequest, ParsedEntry
 from app.services.importer import import_list
 
@@ -32,7 +32,7 @@ def _as_snapshot(result) -> dict:
         "strategy": result.strategy,
         "warnings": result.warnings,
         "entries": [
-            {"rank": e.rank, "artist": e.artist, "title": e.title, "release_year": e.release_year}
+            {"rank": e.rank, "creator": e.creator, "title": e.title, "release_year": e.release_year}
             for e in result.entries
         ],
     }
@@ -61,10 +61,10 @@ def test_pitchfork_2026_highlights():
     assert r.list_year == 2026
     assert [e.rank for e in r.entries] == list(range(1, 51))
     by_rank = {e.rank: e for e in r.entries}
-    assert (by_rank[1].artist, by_rank[1].title) == ("Tinashe", "Popstar")
-    assert (by_rank[14].artist, by_rank[14].title) == ("@", "Autosmile")  # one-character artist
-    assert (by_rank[33].artist, by_rank[33].title) == ("Mandy, Indiana", "URGH")  # comma in name
-    assert by_rank[26].artist == "Jeff Parker / ETA IVtet"
+    assert (by_rank[1].creator, by_rank[1].title) == ("Tinashe", "Popstar")
+    assert (by_rank[14].creator, by_rank[14].title) == ("@", "Autosmile")  # one-character artist
+    assert (by_rank[33].creator, by_rank[33].title) == ("Mandy, Indiana", "URGH")  # comma in name
+    assert by_rank[26].creator == "Jeff Parker / ETA IVtet"
     assert all(e.release_year == 2026 for e in r.entries)
 
 
@@ -73,17 +73,17 @@ def test_bootstrap_loads_saved_lists_and_is_repeatable(db):
     expected = sum(len(parse_seed(s).entries) for s in SEEDS)
     assert sum(created for _, created, _ in first) == expected
     assert db.scalar(select(func.count(Source.id))) == len(SEEDS)
-    assert db.scalar(select(func.count(Album.id))) == expected
+    assert db.scalar(select(func.count(MediaItem.id))) == expected
 
-    # Rate one album, then load again: nothing duplicated, rating kept.
-    album = db.scalar(select(Album).limit(1))
-    db.add(Pick(album_id=album.id, service="spotify", rating=1))
+    # Log one album, then load again: nothing duplicated, the entry kept.
+    album = db.scalar(select(MediaItem).limit(1))
+    db.add(LogEntry(item_id=album.id, rating="loved", review="Great"))
     db.commit()
 
     again = bootstrap(db)
     assert sum(created for _, created, _ in again) == 0
-    assert db.scalar(select(func.count(Album.id))) == expected
-    assert db.scalar(select(func.count(Pick.id)).where(Pick.rating == 1)) == 1
+    assert db.scalar(select(func.count(MediaItem.id))) == expected
+    assert db.scalar(select(func.count(LogEntry.id)).where(LogEntry.rating == "loved")) == 1
 
 
 def test_bootstrap_needs_no_network(db, monkeypatch):
@@ -103,9 +103,9 @@ def test_bootstrap_keeps_same_titled_albums_apart(db):
             url="https://pitchfork.com/features/lists-and-guides/best-albums-2024/",
             list_title="The 50 Best Albums of 2024",
             list_year=2024,
-            entries=[ParsedEntry(artist="Chanel Beads", title="Your Day Will Come", rank=46, release_year=2024)],
+            entries=[ParsedEntry(creator="Chanel Beads", title="Your Day Will Come", rank=46, release_year=2024)],
         ),
     )
     bootstrap(db)
-    beads = db.scalars(select(Album).where(Album.artist == "Chanel Beads").order_by(Album.release_year)).all()
+    beads = db.scalars(select(MediaItem).where(MediaItem.creator == "Chanel Beads").order_by(MediaItem.release_year)).all()
     assert [(a.release_year, [x.rank for x in a.appearances]) for a in beads] == [(2024, [46]), (2026, [47])]

@@ -1,18 +1,70 @@
 """ORM -> response-model conversion that needs computed fields."""
 
-from .models import Album, Pick, Source
-from .schemas import AlbumOut, AppearanceOut, PickOut, ServiceLink, SourceOut
-from .services.music_links import links_for, search_text
+from datetime import date
+
+from .media_types import MEDIA_TYPES, MediaType, media_type
+from .models import LogEntry, MediaItem, Pick, Source
+from .schemas import (
+    AppearanceOut,
+    DiaryEntryOut,
+    LogEntryOut,
+    MediaItemOut,
+    MediaTypeOut,
+    PickOut,
+    ServiceLink,
+    SourceOut,
+)
 
 
-def album_out(album: Album) -> AlbumOut:
-    rated = sorted((p for p in album.picks if p.rating is not None), key=lambda p: p.rated_at)
-    apps = sorted(album.appearances, key=lambda a: (a.rank is None, a.rank or 0, a.source.site_name))
-    return AlbumOut(
-        id=album.id,
-        artist=album.artist,
-        title=album.title,
-        release_year=album.release_year,
+def media_type_out(m: MediaType) -> MediaTypeOut:
+    return MediaTypeOut(
+        kind=m.kind,
+        label=m.label,
+        noun=m.noun,
+        noun_plural=m.noun_plural,
+        creator_label=m.creator_label,
+        verb=m.verb,
+        past=m.past,
+        gerund=m.gerund,
+        noun_verb=m.noun_verb,
+        again=m.again,
+        services=[ServiceLink(id=s.id, name=s.name, url=s.url) for s in m.services],
+    )
+
+
+def media_types_out() -> list[MediaTypeOut]:
+    return [media_type_out(m) for m in MEDIA_TYPES.values()]
+
+
+def entry_sort_key(e: LogEntry) -> tuple[date, int]:
+    # Newest first; entries without a date sort as oldest. Ties break on creation order.
+    return (e.consumed_on or date.min, e.id)
+
+
+def entry_out(entry: LogEntry) -> LogEntryOut:
+    return LogEntryOut(
+        id=entry.id,
+        item_id=entry.item_id,
+        consumed_on=entry.consumed_on,
+        rating=entry.rating,
+        review=entry.review,
+        created_at=entry.created_at,
+        updated_at=entry.updated_at,
+    )
+
+
+def item_out(item: MediaItem) -> MediaItemOut:
+    mt = media_type(item.kind)
+    entries = sorted(item.entries, key=entry_sort_key, reverse=True)
+    latest = entries[0] if entries else None
+    apps = sorted(item.appearances, key=lambda a: (a.rank is None, a.rank or 0, a.source.site_name))
+    dated = [e.consumed_on for e in entries if e.consumed_on]
+    return MediaItemOut(
+        id=item.id,
+        kind=item.kind,
+        creator=item.creator,
+        title=item.title,
+        release_year=item.release_year,
         appearances=[
             AppearanceOut(
                 source_id=a.source_id,
@@ -23,12 +75,17 @@ def album_out(album: Album) -> AlbumOut:
             )
             for a in apps
         ],
-        thumbs_up=sum(1 for p in rated if p.rating == 1),
-        thumbs_down=sum(1 for p in rated if p.rating == -1),
-        last_rating=rated[-1].rating if rated else None,
-        links=[ServiceLink(**link) for link in links_for(album.artist, album.title)],
-        search_text=search_text(album.artist, album.title),
+        rating=latest.rating if latest else None,
+        log_count=len(entries),
+        last_consumed_on=max(dated) if dated else None,
+        entries=[entry_out(e) for e in entries],
+        links=[ServiceLink(**link) for link in mt.links_for(item.creator, item.title)],
+        search_text=mt.search_text(item.creator, item.title),
     )
+
+
+def diary_entry_out(entry: LogEntry) -> DiaryEntryOut:
+    return DiaryEntryOut(**entry_out(entry).model_dump(), item=item_out(entry.item))
 
 
 def pick_out(pick: Pick) -> PickOut:
@@ -36,14 +93,13 @@ def pick_out(pick: Pick) -> PickOut:
         id=pick.id,
         service=pick.service,
         opened_at=pick.opened_at,
-        rating=pick.rating,
-        rated_at=pick.rated_at,
+        entry_id=pick.entry_id,
         skipped_at=pick.skipped_at,
-        album=album_out(pick.album),
+        item=item_out(pick.item),
     )
 
 
-def source_out(source: Source, album_count: int) -> SourceOut:
+def source_out(source: Source, item_count: int) -> SourceOut:
     out = SourceOut.model_validate(source)
-    out.album_count = album_count
+    out.item_count = item_count
     return out

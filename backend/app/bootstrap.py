@@ -4,8 +4,8 @@ Each list is stored as the original web page (gzipped HTML) and listed in seed/m
 Loading runs the pages through the same parser the app uses for live imports, so the saved
 pages double as parser test fixtures (see tests/test_seed.py).
 
-    uv run python -m app.bootstrap            # load every saved list into the database
-    uv run python -m app.bootstrap add URL    # download a page and add it to the seed set
+    uv run python -m app.bootstrap                      # load every saved list into the database
+    uv run python -m app.bootstrap add URL [--kind book] # download a page and add it to the seed set
 
 Loading is safe to repeat: a list that's already in the database is updated in place, and
 your ratings are kept.
@@ -25,6 +25,7 @@ from urllib.parse import urlparse
 
 from sqlalchemy.orm import Session
 
+from .media_types import DEFAULT_KIND, KINDS
 from .schemas import ImportRequest, ParsedEntry
 from .services.importer import import_list
 from .services.parser import ParseResult, fetch_html, parse_page
@@ -38,6 +39,7 @@ class SeedPage:
     url: str
     file: str  # path relative to SEED_DIR
     saved_at: str
+    kind: str = DEFAULT_KIND  # "album", "book", …
 
     @property
     def path(self) -> Path:
@@ -62,7 +64,7 @@ def read_page(seed: SeedPage) -> str:
 
 
 def parse_seed(seed: SeedPage) -> ParseResult:
-    return parse_page(seed.url, read_page(seed))
+    return parse_page(seed.url, read_page(seed), kind=seed.kind)
 
 
 def bootstrap(db: Session) -> list[tuple[SeedPage, int, int]]:
@@ -76,11 +78,12 @@ def bootstrap(db: Session) -> list[tuple[SeedPage, int, int]]:
             db,
             ImportRequest(
                 url=seed.url,
+                kind=seed.kind,
                 site_name=parsed.site_name,
                 list_title=parsed.list_title,
                 list_year=parsed.list_year,
                 entries=[
-                    ParsedEntry(artist=e.artist, title=e.title, rank=e.rank, release_year=e.release_year)
+                    ParsedEntry(creator=e.creator, title=e.title, rank=e.rank, release_year=e.release_year)
                     for e in parsed.entries
                 ],
             ),
@@ -96,16 +99,16 @@ def _slug(url: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", f"{site}-{last[0]}".lower()).strip("-")
 
 
-def add_seed(url: str, name: str | None = None) -> tuple[SeedPage, ParseResult]:
+def add_seed(url: str, name: str | None = None, kind: str = DEFAULT_KIND) -> tuple[SeedPage, ParseResult]:
     """Download `url`, save it to seed/pages/, and add (or refresh) it in the manifest."""
     html = fetch_html(url)
-    parsed = parse_page(url, html)
+    parsed = parse_page(url, html, kind=kind)
     rel = f"pages/{name or _slug(url)}.html.gz"
     (SEED_DIR / rel).parent.mkdir(parents=True, exist_ok=True)
     # mtime=0 keeps the file byte-identical if the page hasn't changed.
     (SEED_DIR / rel).write_bytes(gzip.compress(html.encode("utf-8"), compresslevel=9, mtime=0))
 
-    seed = SeedPage(url=url, file=rel, saved_at=date.today().isoformat())
+    seed = SeedPage(url=url, file=rel, saved_at=date.today().isoformat(), kind=kind)
     pages = [p for p in load_manifest() if p.url != url and p.file != rel] + [seed]
     MANIFEST.write_text(json.dumps({"pages": [p.__dict__ for p in pages]}, indent=2) + "\n")
     return seed, parsed
@@ -118,11 +121,12 @@ def main(argv: list[str] | None = None) -> int:
     add = sub.add_parser("add", help="download a list page and add it to the saved set")
     add.add_argument("url")
     add.add_argument("--name", help="file name to save as (default: from the URL)")
+    add.add_argument("--kind", choices=KINDS, default=DEFAULT_KIND, help="what the list is of (default: album)")
     args = ap.parse_args(argv)
 
     if args.cmd == "add":
-        seed, parsed = add_seed(args.url, args.name)
-        print(f"Saved {seed.file}: {len(parsed.entries)} albums found ({parsed.strategy}).")
+        seed, parsed = add_seed(args.url, args.name, args.kind)
+        print(f"Saved {seed.file}: {len(parsed.entries)} {seed.kind}s found ({parsed.strategy}).")
         for w in parsed.warnings:
             print(f"  warning: {w}")
         print("Next: run `make test` (it will ask you to create a snapshot), then `make bootstrap`.")
@@ -133,7 +137,7 @@ def main(argv: list[str] | None = None) -> int:
     init_db()
     with SessionLocal() as db:
         for seed, created, matched in bootstrap(db):
-            print(f"{seed.name}: {created} new albums, {matched} already in the library")
+            print(f"{seed.name}: {created} new {seed.kind}s, {matched} already in the library")
     return 0
 
 

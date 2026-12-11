@@ -1,5 +1,5 @@
 # Run `make` or `make help` to list commands.
-.PHONY: help dev backend frontend install bootstrap seed-add test
+.PHONY: help dev backend frontend install bootstrap seed-add test migrate migration
 .DEFAULT_GOAL := help
 
 help: ## List commands
@@ -21,9 +21,16 @@ install: ## Install backend and frontend dependencies
 bootstrap: ## Preload the saved lists into the database (works offline)
 	cd backend && uv run python -m app.bootstrap
 
-seed-add: ## Save a list page for bootstrap/tests: make seed-add URL=https://...
-	@test -n "$(URL)" || (echo "usage: make seed-add URL=https://..." && exit 1)
-	cd backend && uv run python -m app.bootstrap add "$(URL)"
+seed-add: ## Save a list page for bootstrap/tests: make seed-add URL=https://... [KIND=book]
+	@test -n "$(URL)" || (echo "usage: make seed-add URL=https://... [KIND=book]" && exit 1)
+	cd backend && uv run python -m app.bootstrap add "$(URL)" --kind "$(or $(KIND),album)"
 
 test: ## Run backend tests
 	cd backend && uv run pytest
+
+migrate: ## Apply pending database migrations (the app also does this on startup)
+	cd backend && uv run alembic upgrade head
+
+migration: ## Generate a migration from model changes: make migration MSG="add foo"
+	@test -n "$(MSG)" || (echo 'usage: make migration MSG="describe the change"' && exit 1)
+	cd backend && uv run alembic revision --autogenerate -m "$(MSG)"

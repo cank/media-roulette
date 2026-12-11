@@ -1,4 +1,4 @@
-"""Text clean-up used to decide whether two list entries are the same album."""
+"""Text clean-up used to decide whether two list entries are the same item."""
 
 import re
 import unicodedata
@@ -28,8 +28,8 @@ def _fold(s: str) -> str:
     return _SPACES.sub(" ", s).strip()
 
 
-def match_key(artist: str, title: str) -> str:
-    a = _fold(artist)
+def match_key(creator: str, title: str) -> str:
+    a = _fold(creator)
     if a.startswith("the "):
         a = a[4:]
     t = _fold(_EDITION.sub("", title))

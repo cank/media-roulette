@@ -28,7 +28,10 @@ def client(monkeypatch, session_factory):
         with session_factory() as session:
             yield session
 
+    # app.main imported init_db by name, so patch it there too: otherwise the app's startup
+    # would run the real init_db() (and its upgrades) against the developer's albums.db.
     monkeypatch.setattr(database, "init_db", lambda bind=None: None)
+    monkeypatch.setattr("app.main.init_db", lambda bind=None: None)
     app.dependency_overrides[database.get_db] = _get_db
     with TestClient(app) as c:
         yield c

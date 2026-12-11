@@ -1,20 +1,26 @@
-"""SQLAlchemy engine, session factory and FastAPI dependency."""
+"""SQLAlchemy engine, session factory, FastAPI dependency, and schema migrations (Alembic)."""
 
 from collections.abc import Iterator
+from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import create_engine, event
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from . import config
+
+ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
 
 
 class Base(DeclarativeBase):
     pass
 
 
-def make_engine(url: str):
+def make_engine(url: str, **kwargs) -> Engine:
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    engine = create_engine(url, connect_args=connect_args)
+    engine = create_engine(url, connect_args=connect_args, **kwargs)
 
     if url.startswith("sqlite"):
         # SQLite ignores foreign keys unless asked; we rely on ON DELETE CASCADE.
@@ -39,30 +45,21 @@ def get_db() -> Iterator[Session]:
         db.close()
 
 
-def init_db(bind=None) -> None:
-    from . import models  # noqa: F401  (register tables)
+def alembic_config(connection: Connection | None = None) -> Config:
+    cfg = Config(str(ALEMBIC_INI))
+    if connection is not None:
+        cfg.attributes["connection"] = connection  # alembic/env.py uses it instead of opening its own
+    return cfg
 
-    bind = bind or engine
-    Base.metadata.create_all(bind=bind)
-    _upgrade(bind)
 
+def init_db(bind: Engine | None = None) -> None:
+    """Bring the database schema up to date: runs every Alembic migration not yet applied.
 
-def _upgrade(bind) -> None:
-    """Bring databases created by older versions up to date. Safe to run every startup.
-
-    create_all() only creates missing tables; it never changes existing ones. Until the schema
-    grows enough to justify Alembic, small changes are applied here.
+    Called on app startup and by bootstrap. A brand-new database is created from the
+    migrations too (never from `create_all`), so the schema always matches what a migrated
+    database would have.
     """
-    if bind.dialect.name != "sqlite":
-        return
-    with bind.begin() as conn:
-        indexes = {row[1]: row[2] for row in conn.exec_driver_sql("PRAGMA index_list('albums')")}
-        # v0.1: artist+title had to be unique. Now the release year is part of what makes an
-        # album distinct (two albums can share a name), so that index becomes non-unique.
-        if indexes.get("ix_albums_match_key") == 1:
-            conn.exec_driver_sql("DROP INDEX ix_albums_match_key")
-            conn.exec_driver_sql("CREATE INDEX ix_albums_match_key ON albums (match_key)")
-        if "uq_albums_match_key_year" not in indexes:
-            conn.exec_driver_sql(
-                "CREATE UNIQUE INDEX uq_albums_match_key_year ON albums (match_key, release_year)"
-            )
+    from . import models  # noqa: F401  (register tables on Base.metadata)
+
+    with (bind or engine).begin() as conn:
+        command.upgrade(alembic_config(conn), "head")

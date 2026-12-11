@@ -1,14 +1,15 @@
-"""Save reviewed list entries, merging albums that already exist from other lists."""
+"""Save reviewed list entries, merging items that already exist from other lists."""
 
 from urllib.parse import urlparse
 
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Album, AlbumAppearance, Pick, Source
+from ..models import Appearance, MediaItem, Source
 from ..normalize import clean_text, match_key
 from ..schemas import ImportRequest
-from .matching import find_album
+from .matching import find_item
 
 
 def import_list(db: Session, req: ImportRequest) -> tuple[Source, int, int]:
@@ -16,47 +17,50 @@ def import_list(db: Session, req: ImportRequest) -> tuple[Source, int, int]:
     url = str(req.url)
     source = db.scalar(select(Source).where(Source.url == url))
     if source is None:
-        source = Source(url=url, site_name="", list_title="")
+        source = Source(url=url, kind=req.kind, site_name="", list_title="")
         db.add(source)
+    elif source.kind != req.kind:
+        raise HTTPException(409, f"That list is already imported as {source.kind}s; remove it first to change its kind.")
     source.site_name = clean_text(req.site_name or "") or (urlparse(url).hostname or url).removeprefix("www.")
     source.list_title = clean_text(req.list_title)
     source.list_year = req.list_year
     db.flush()
 
-    previous = {a.album_id: a for a in source.appearances}
+    model = MediaItem.class_for(req.kind)
+    previous = {a.item_id: a for a in source.appearances}
     kept: set[int] = set()
     created = matched = 0
 
     for entry in req.entries:
-        artist, title = clean_text(entry.artist), clean_text(entry.title)
-        if not artist or not title:
+        creator, title = clean_text(entry.creator), clean_text(entry.title)
+        if not creator or not title:
             continue
-        key = match_key(artist, title)
+        key = match_key(creator, title)
 
-        album = find_album(db, key, entry.release_year)
-        if album is None:
-            album = Album(artist=artist, title=title, release_year=entry.release_year, match_key=key)
-            db.add(album)
+        item = find_item(db, req.kind, key, entry.release_year)
+        if item is None:
+            item = model(creator=creator, title=title, release_year=entry.release_year, match_key=key)
+            db.add(item)
             db.flush()
             created += 1
-        elif album.id in kept:  # same album listed twice in one list
+        elif item.id in kept:  # same item listed twice in one list
             continue
         else:
             matched += 1
-            if album.release_year is None and entry.release_year:
-                album.release_year = entry.release_year
-        kept.add(album.id)
+            if item.release_year is None and entry.release_year:
+                item.release_year = entry.release_year
+        kept.add(item.id)
 
-        app = previous.get(album.id)
+        app = previous.get(item.id)
         if app is None:
-            db.add(AlbumAppearance(album_id=album.id, source_id=source.id, rank=entry.rank))
+            db.add(Appearance(item_id=item.id, source_id=source.id, rank=entry.rank))
         else:
             app.rank = entry.rank
 
     # Entries no longer on the list.
-    dropped = [aid for aid in previous if aid not in kept]
-    for aid in dropped:
-        db.delete(previous[aid])
+    dropped = [iid for iid in previous if iid not in kept]
+    for iid in dropped:
+        db.delete(previous[iid])
     db.flush()
     remove_orphans(db, dropped)
 
@@ -65,16 +69,16 @@ def import_list(db: Session, req: ImportRequest) -> tuple[Source, int, int]:
     return source, created, matched
 
 
-def remove_orphans(db: Session, album_ids: list[int]) -> None:
-    """Delete albums that are on no list any more, unless the user has rated them."""
-    if not album_ids:
+def remove_orphans(db: Session, item_ids: list[int]) -> None:
+    """Delete items that are on no list any more, unless the user has logged them."""
+    if not item_ids:
         return
     orphans = db.scalars(
-        select(Album).where(
-            Album.id.in_(album_ids),
-            ~Album.appearances.any(),
-            ~Album.picks.any(Pick.rating.is_not(None)),
+        select(MediaItem).where(
+            MediaItem.id.in_(item_ids),
+            ~MediaItem.appearances.any(),
+            ~MediaItem.entries.any(),
         )
     ).all()
-    for album in orphans:
-        db.delete(album)
+    for item in orphans:
+        db.delete(item)

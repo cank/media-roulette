@@ -1,23 +1,26 @@
 import { useState } from "react";
 import { api } from "../api/client";
-import type { Album, Source } from "../api/types";
-import { AlbumCard } from "../components/AlbumCard";
+import type { LogEntry, MediaItem, MediaType, Source } from "../api/types";
 import { SourceYearFilters } from "../components/Filters";
+import { ItemCard } from "../components/ItemCard";
 import type { Prefs } from "../lib/prefs";
 
 interface Props {
-  album: Album | null;
-  setAlbum: (a: Album | null) => void;
+  media: MediaType;
+  item: MediaItem | null;
+  setItem: (a: MediaItem | null) => void;
   prefs: Prefs;
   setPrefs: (p: Prefs) => void;
   sources: Source[];
   years: number[];
-  onListen: (album: Album, service: string) => void;
+  onGo: (item: MediaItem, service: string) => void;
+  onLog: (item: MediaItem) => void;
+  onEditEntry: (item: MediaItem, entry: LogEntry) => void;
   goImport: () => void;
-  totalAlbums: number;
+  totalItems: number;
 }
 
-export function Discover({ album, setAlbum, prefs, setPrefs, sources, years, onListen, goImport, totalAlbums }: Props) {
+export function Discover({ media, item, setItem, prefs, setPrefs, sources, years, onGo, onLog, onEditEntry, goImport, totalItems }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -25,12 +28,13 @@ export function Discover({ album, setAlbum, prefs, setPrefs, sources, years, onL
     setLoading(true);
     setError(null);
     try {
-      setAlbum(
-        await api.randomAlbum({
+      setItem(
+        await api.randomItem({
+          kind: media.kind,
           source_id: prefs.sourceId,
           year: prefs.year,
-          include_rated: prefs.includeRated,
-          exclude_id: album?.id,
+          include_logged: prefs.includeLogged,
+          exclude_id: item?.id,
         }),
       );
     } catch (e) {
@@ -40,11 +44,11 @@ export function Discover({ album, setAlbum, prefs, setPrefs, sources, years, onL
     }
   };
 
-  if (totalAlbums === 0) {
+  if (totalItems === 0) {
     return (
       <section className="empty">
-        <h2>No albums yet</h2>
-        <p>Import a “best albums of the year” list to get started.</p>
+        <h2>No {media.noun_plural} yet</h2>
+        <p>Import a “best {media.noun_plural} of the year” list to get started.</p>
         <button className="btn btn-primary" onClick={goImport}>
           Import a list
         </button>
@@ -64,21 +68,26 @@ export function Discover({ album, setAlbum, prefs, setPrefs, sources, years, onL
           onYear={(year) => setPrefs({ ...prefs, year })}
         />
         <label className="check">
-          <input
-            type="checkbox"
-            checked={prefs.includeRated}
-            onChange={(e) => setPrefs({ ...prefs, includeRated: e.target.checked })}
-          />
-          <span>Include albums I've rated</span>
+          <input type="checkbox" checked={prefs.includeLogged} onChange={(e) => setPrefs({ ...prefs, includeLogged: e.target.checked })} />
+          <span>Include {media.noun_plural} I've already logged</span>
         </label>
       </div>
 
       <button className="btn btn-primary btn-big" onClick={pull} disabled={loading}>
-        {loading ? "Shuffling…" : album ? "🎲 Pull another" : "🎲 Pull a random album"}
+        {loading ? "Shuffling…" : item ? "🎲 Pull another" : `🎲 Pull a random ${media.noun}`}
       </button>
 
       {error && <p className="error">{error}</p>}
-      {album && <AlbumCard album={album} preferredService={prefs.service} onListen={(s) => onListen(album, s)} />}
+      {item && (
+        <ItemCard
+          item={item}
+          media={media}
+          preferredService={prefs.services[media.kind]}
+          onGo={(s) => onGo(item, s)}
+          onLog={() => onLog(item)}
+          onEditEntry={(e) => onEditEntry(item, e)}
+        />
+      )}
     </section>
   );
 }

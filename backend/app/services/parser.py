@@ -1,12 +1,15 @@
-"""Turn a "best albums" web page into a list of (rank, artist, title, year) entries.
+"""Turn a "best albums / books of the year" web page into (rank, creator, title, year) entries.
 
 Every publication lays its lists out differently, so instead of one scraper per site we run
 several generic strategies over the page and keep whichever finds the most plausible entries:
 
-  jsonld   schema.org ItemList / MusicAlbum data embedded in the page
+  jsonld   schema.org ItemList (MusicAlbum, Book, …) data embedded in the page
   elements one entry per heading / list item / paragraph, e.g. "12. Artist – Album"
   lines    the page's visible text split into lines (also used for pasted plain text)
-  stacked  a bare rank on its own line, then artist, then album on the next two lines
+  stacked  a bare rank on its own line, then creator, then title on the next two lines
+
+The `kind` of list (album, book, …) tunes the line parser: book lists are usually written
+"Title by Author", which for music is only trusted next to a rank.
 
 Site-specific parsers can be added with @site_parser("example.com") when a site needs one;
 they run first and win if they return anything.
@@ -28,6 +31,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from .. import config
+from ..media_types import DEFAULT_KIND, media_type
 from ..normalize import clean_text, match_key
 
 # ---------------------------------------------------------------- data types
@@ -35,7 +39,7 @@ from ..normalize import clean_text, match_key
 
 @dataclass
 class Entry:
-    artist: str
+    creator: str  # artist, author, …
     title: str
     rank: int | None = None
     release_year: int | None = None
@@ -44,6 +48,7 @@ class Entry:
 @dataclass
 class ParseResult:
     url: str
+    kind: str
     site_name: str
     list_title: str
     list_year: int | None
@@ -88,23 +93,31 @@ _YEAR = re.compile(r"\b(19[5-9]\d|20\d\d)\b")
 _Q_OPEN = "\"'“‘«"
 _Q_CLOSE = "\"'”’»"
 
-# Each pattern returns named groups artist/title. Order matters: most specific first.
+# Each pattern returns named groups creator/title. Order matters: most specific first.
+# The flag says the pattern is only trusted when the line also carried a rank.
+_BY = re.compile(r"^(?P<title>.+?),?\s+by\s+(?P<creator>.+)$", re.I)
 _SPLITS: list[tuple[re.Pattern[str], bool]] = [
     # Artist, "Album"     (Rolling Stone, Billboard)
-    (re.compile(rf"^(?P<artist>.+?),\s*[{_Q_OPEN}](?P<title>.+?)[{_Q_CLOSE}]$"), False),
+    (re.compile(rf"^(?P<creator>.+?),\s*[{_Q_OPEN}](?P<title>.+?)[{_Q_CLOSE}]$"), False),
     # "Album" by Artist   /  "Album" – Artist
-    (re.compile(rf"^[{_Q_OPEN}](?P<title>.+?)[{_Q_CLOSE}],?\s*(?:by|[-–—])\s+(?P<artist>.+)$", re.I), False),
+    (re.compile(rf"^[{_Q_OPEN}](?P<title>.+?)[{_Q_CLOSE}],?\s*(?:by|[-–—])\s+(?P<creator>.+)$", re.I), False),
     # Artist – Album      (en/em dash)
-    (re.compile(r"^(?P<artist>.+?)\s*[–—]\s*(?P<title>.+)$"), False),
+    (re.compile(r"^(?P<creator>.+?)\s*[–—]\s*(?P<title>.+)$"), False),
     # Artist - Album      (spaced hyphen, so "Jay-Z" survives)
-    (re.compile(r"^(?P<artist>.+?)\s+-\s+(?P<title>.+)$"), False),
+    (re.compile(r"^(?P<creator>.+?)\s+-\s+(?P<title>.+)$"), False),
     # Artist: Album       (Pitchfork)
-    (re.compile(r"^(?P<artist>[^:]+?):\s+(?P<title>.+)$"), False),
+    (re.compile(r"^(?P<creator>[^:]+?):\s+(?P<title>.+)$"), False),
     # Album by Artist     -- only trusted when the line also had a rank
-    (re.compile(r"^(?P<title>.+?)\s+by\s+(?P<artist>.+)$", re.I), True),
+    (_BY, True),
     # Artist, Album       -- only trusted when the line also had a rank
-    (re.compile(r"^(?P<artist>[^,]+?),\s+(?P<title>.+)$"), True),
+    (re.compile(r"^(?P<creator>[^,]+?),\s+(?P<title>.+)$"), True),
 ]
+# Books are written "Title by Author" far more often than "Author – Title", so for them the
+# "by" split is tried first and trusted on its own. ("Title, by Author" is the NYT house style.)
+_BOOK_SPLITS: list[tuple[re.Pattern[str], bool]] = [(_BY, False)] + [
+    (p, needs_rank) for p, needs_rank in _SPLITS if p is not _BY
+]
+_SPLITS_BY_KIND = {"album": _SPLITS, "book": _BOOK_SPLITS}
 
 _JUNK = re.compile(
     r"(cookie|subscribe|newsletter|sign up|log in|privacy|advertis|read more|click here|"
@@ -113,7 +126,7 @@ _JUNK = re.compile(
 )
 
 
-def parse_line(text: str) -> Entry | None:
+def parse_line(text: str, kind: str = DEFAULT_KIND) -> Entry | None:
     """Parse one line such as '12. Artist – Album (2025)'. Returns None if it doesn't look like one."""
     text = _SPACE_RUNS.sub(" ", unicodedata.normalize("NFKC", text)).strip()
     if not text or len(text) > 220 or _JUNK.search(text):
@@ -133,15 +146,15 @@ def parse_line(text: str) -> Entry | None:
             year = int(ym.group(1))
             text = text[: m.start()].strip()
 
-    for pattern, needs_rank in _SPLITS:
+    for pattern, needs_rank in _SPLITS_BY_KIND.get(kind, _SPLITS):
         if needs_rank and rank is None:
             continue
         m = pattern.match(text)
         if not m:
             continue
-        artist, title = clean_text(m.group("artist")), clean_text(m.group("title"))
-        if _plausible(artist) and _plausible(title):
-            return Entry(artist=artist, title=title, rank=rank, release_year=year)
+        creator, title = clean_text(m.group("creator")), clean_text(m.group("title"))
+        if _plausible(creator) and _plausible(title):
+            return Entry(creator=creator, title=title, rank=rank, release_year=year)
     return None
 
 
@@ -169,7 +182,7 @@ def site_parser(domain: str):
     return deco
 
 
-def _strategy_jsonld(soup: BeautifulSoup) -> list[Entry]:
+def _strategy_jsonld(soup: BeautifulSoup, kind: str) -> list[Entry]:
     out: list[Entry] = []
     for tag in soup.find_all("script", type="application/ld+json"):
         try:
@@ -184,7 +197,7 @@ def _strategy_jsonld(soup: BeautifulSoup) -> list[Entry]:
             if "ItemList" not in types:
                 continue
             for el in node.get("itemListElement") or []:
-                entry = _jsonld_item(el)
+                entry = _jsonld_item(el, kind)
                 if entry:
                     out.append(entry)
     return out
@@ -201,7 +214,7 @@ def _walk_json(data):
             stack.extend(cur)
 
 
-def _jsonld_item(el) -> Entry | None:
+def _jsonld_item(el, kind: str) -> Entry | None:
     if not isinstance(el, dict):
         return None
     rank = el.get("position")
@@ -209,11 +222,12 @@ def _jsonld_item(el) -> Entry | None:
     name = item.get("name")
     if not isinstance(name, str):
         return None
-    artist = item.get("byArtist")
-    if isinstance(artist, list):
-        artist = artist[0] if artist else None
-    if isinstance(artist, dict):
-        artist = artist.get("name")
+    # MusicAlbum has byArtist; Book has author; Movie/TVSeries have director / creator.
+    creator = next((item[k] for k in ("byArtist", "author", "director", "creator") if item.get(k)), None)
+    if isinstance(creator, list):
+        creator = creator[0] if creator else None
+    if isinstance(creator, dict):
+        creator = creator.get("name")
     year = None
     if isinstance(item.get("datePublished"), str):
         ym = _YEAR.search(item["datePublished"])
@@ -223,9 +237,9 @@ def _jsonld_item(el) -> Entry | None:
     except (TypeError, ValueError):
         rank = None
 
-    if isinstance(artist, str) and artist.strip():
-        return Entry(artist=clean_text(artist), title=clean_text(name), rank=rank, release_year=year)
-    parsed = parse_line(name)  # name may be "Artist – Album"
+    if isinstance(creator, str) and creator.strip():
+        return Entry(creator=clean_text(creator), title=clean_text(name), rank=rank, release_year=year)
+    parsed = parse_line(name, kind)  # name may be "Artist – Album"
     if parsed:
         parsed.rank = parsed.rank or rank
         parsed.release_year = parsed.release_year or year
@@ -240,7 +254,7 @@ _ELEMENT_GROUPS = {
 }
 
 
-def _strategy_elements(soup: BeautifulSoup) -> tuple[str, list[Entry]]:
+def _strategy_elements(soup: BeautifulSoup, kind: str) -> tuple[str, list[Entry]]:
     best: tuple[str, list[Entry]] = ("elements", [])
     for label, tags in _ELEMENT_GROUPS.items():
         entries = []
@@ -250,7 +264,7 @@ def _strategy_elements(soup: BeautifulSoup) -> tuple[str, list[Entry]]:
                 text = _row_to_line(cells)
             else:
                 text = el.get_text(" ")
-            e = parse_line(text) if text else None
+            e = parse_line(text, kind) if text else None
             if e:
                 entries.append(e)
         if _score(entries) > _score(best[1]):
@@ -271,15 +285,15 @@ def _text_lines(text: str) -> list[str]:
     return [ln for ln in (clean_text(x) for x in text.splitlines()) if ln]
 
 
-def _strategy_lines(lines: list[str]) -> list[Entry]:
-    return [e for e in map(parse_line, lines) if e]
+def _strategy_lines(lines: list[str], kind: str) -> list[Entry]:
+    return [e for e in (parse_line(ln, kind) for ln in lines) if e]
 
 
 _BARE_RANK = re.compile(r"^(?:#\s*)?(\d{1,3})\.?$")
 
 
 def _strategy_stacked(lines: list[str]) -> list[Entry]:
-    """'1.' / 'Artist' / 'Album' on consecutive lines."""
+    """'1.' / 'Artist' / 'Album' (or 'Author' / 'Title') on consecutive lines."""
     found: list[tuple[bool, Entry]] = []  # (rank line had a trailing dot, entry)
     i = 0
     while i < len(lines) - 2:
@@ -289,12 +303,12 @@ def _strategy_stacked(lines: list[str]) -> list[Entry]:
             m
             and _plausible(a)
             and _plausible(t)
-            # An artist can be all digits ("454"), but not another "12." rank marker.
+            # A creator can be all digits ("454"), but not another "12." rank marker.
             and not (_BARE_RANK.match(a) and a.endswith("."))
             and not _BARE_RANK.match(t)
             and not _JUNK.search(a + t)
         ):
-            found.append((lines[i].endswith("."), Entry(artist=a, title=t, rank=int(m.group(1)))))
+            found.append((lines[i].endswith("."), Entry(creator=a, title=t, rank=int(m.group(1)))))
             i += 3
         else:
             i += 1
@@ -308,7 +322,7 @@ def _strategy_stacked(lines: list[str]) -> list[Entry]:
 def _dedupe(entries: list[Entry]) -> list[Entry]:
     seen: dict[tuple[str, int | None], Entry] = {}
     for e in entries:
-        k = (match_key(e.artist, e.title), e.release_year)
+        k = (match_key(e.creator, e.title), e.release_year)
         if k not in seen:
             seen[k] = e
     return list(seen.values())
@@ -370,15 +384,16 @@ def looks_like_html(content: str) -> bool:
     return bool(re.search(r"<\s*(html|body|div|p|li|h[1-6]|article|table)\b", content, re.I))
 
 
-def parse_page(url: str, content: str | None = None) -> ParseResult:
+def parse_page(url: str, content: str | None = None, kind: str = DEFAULT_KIND) -> ParseResult:
     """Parse `content` (HTML or plain text) or, if not given, fetch `url` and parse that."""
+    mt = media_type(kind)
     if content is None:
         content = fetch_html(url)
 
     soup = None
     if looks_like_html(content):
         soup = BeautifulSoup(content, "html.parser")
-        jsonld = _strategy_jsonld(soup)  # read scripts before we strip them
+        jsonld = _strategy_jsonld(soup, kind)  # read scripts before we strip them
         for t in soup(["script", "style", "noscript", "nav", "footer", "header", "aside", "form"]):
             t.decompose()
         lines = _text_lines(soup.get_text("\n"))
@@ -395,8 +410,8 @@ def parse_page(url: str, content: str | None = None) -> ParseResult:
     if not candidates:
         candidates.append(("jsonld", jsonld))
         if soup:
-            candidates.append(_strategy_elements(soup))
-        candidates.append(("lines", _strategy_lines(lines)))
+            candidates.append(_strategy_elements(soup, kind))
+        candidates.append(("lines", _strategy_lines(lines, kind)))
         candidates.append(("stacked", _strategy_stacked(lines)))
 
     strategy, entries = max(candidates, key=lambda c: _score(c[1]))
@@ -408,7 +423,7 @@ def parse_page(url: str, content: str | None = None) -> ParseResult:
 
     if not entries:
         warnings.append(
-            "No albums found. The page may load its list with JavaScript or block automated "
+            f"No {mt.noun_plural} found. The page may load its list with JavaScript or block automated "
             "requests — try copying the list text from your browser and pasting it in."
         )
     else:
@@ -418,16 +433,17 @@ def parse_page(url: str, content: str | None = None) -> ParseResult:
                 e.release_year = e.release_year or list_year
         ranks = [e.rank for e in entries if e.rank is not None]
         if not ranks:
-            warnings.append("No rankings found; albums will be stored unranked.")
+            warnings.append(f"No rankings found; {mt.noun_plural} will be stored unranked.")
         elif len(ranks) != len(set(ranks)):
             warnings.append("Some rankings repeat — please check them.")
         if len(entries) < 5:
-            warnings.append(f"Only {len(entries)} albums found; the list may be incomplete.")
+            warnings.append(f"Only {len(entries)} {mt.noun_plural} found; the list may be incomplete.")
         if ranks and len(ranks) == len(entries):
             entries.sort(key=lambda e: e.rank or 0)
 
     return ParseResult(
         url=url,
+        kind=kind,
         site_name=_site_name(soup, url),
         list_title=list_title,
         list_year=list_year,
