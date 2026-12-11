@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api/client";
 import type { LogEntry, MediaItem, MediaType, Source } from "../api/types";
-import { SourceYearFilters } from "../components/Filters";
+import { ItemFilters } from "../components/Filters";
 import { ItemCard } from "../components/ItemCard";
 import type { Prefs } from "../lib/prefs";
 
@@ -13,6 +13,7 @@ interface Props {
   setPrefs: (p: Prefs) => void;
   sources: Source[];
   years: number[];
+  genres: string[];
   onGo: (item: MediaItem, service: string) => void;
   onLog: (item: MediaItem) => void;
   onEditEntry: (item: MediaItem, entry: LogEntry) => void;
@@ -20,7 +21,7 @@ interface Props {
   totalItems: number;
 }
 
-export function Discover({ media, item, setItem, prefs, setPrefs, sources, years, onGo, onLog, onEditEntry, goImport, totalItems }: Props) {
+export function Discover({ media, item, setItem, prefs, setPrefs, sources, years, genres, onGo, onLog, onEditEntry, goImport, totalItems }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -33,6 +34,8 @@ export function Discover({ media, item, setItem, prefs, setPrefs, sources, years
           kind: media.kind,
           source_id: prefs.sourceId,
           year: prefs.year,
+          genre: prefs.genre,
+          fiction: media.has_fiction ? prefs.fiction : null,
           include_logged: prefs.includeLogged,
           exclude_id: item?.id,
         }),
@@ -59,13 +62,13 @@ export function Discover({ media, item, setItem, prefs, setPrefs, sources, years
   return (
     <section className="discover">
       <div className="filters">
-        <SourceYearFilters
+        <ItemFilters
+          media={media}
           sources={sources}
           years={years}
-          sourceId={prefs.sourceId}
-          year={prefs.year}
-          onSource={(sourceId) => setPrefs({ ...prefs, sourceId })}
-          onYear={(year) => setPrefs({ ...prefs, year })}
+          genres={genres}
+          value={prefs}
+          onChange={(patch) => setPrefs({ ...prefs, ...patch })}
         />
         <label className="check">
           <input type="checkbox" checked={prefs.includeLogged} onChange={(e) => setPrefs({ ...prefs, includeLogged: e.target.checked })} />

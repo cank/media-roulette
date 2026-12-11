@@ -12,7 +12,8 @@ The `kind` of list (album, book, …) tunes the line parser: book lists are usua
 "Title by Author", which for music is only trusted next to a rank.
 
 Site-specific parsers can be added with @site_parser("example.com") when a site needs one;
-they run first and win if they return anything.
+they run first and win if they return anything. They can also pick up what the generic
+strategies can't, such as the genre label the NYT prints above each book.
 
 The result is a *preview*: the API returns it to the UI so the user can fix mistakes before
 anything is saved.
@@ -31,6 +32,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from .. import config
+from ..genres import fiction_from_text, genre_from_title, normalize_genre
 from ..media_types import DEFAULT_KIND, media_type
 from ..normalize import clean_text, is_shouting, match_key, unshout
 
@@ -43,6 +45,8 @@ class Entry:
     title: str
     rank: int | None = None
     release_year: int | None = None
+    genre: str | None = None  # when the page labels the entry ("Literary fiction")
+    fiction: bool | None = None  # when the page says (a "Fiction" / "Nonfiction" section)
 
 
 @dataclass
@@ -54,6 +58,8 @@ class ParseResult:
     list_year: int | None
     strategy: str
     entries: list[Entry]
+    list_genre: str | None = None  # from the title: "Best Mysteries of 2026" -> Mystery
+    list_fiction: bool | None = None
     warnings: list[str] = field(default_factory=list)
 
 
@@ -170,7 +176,7 @@ def _plausible(s: str) -> bool:
 
 # ---------------------------------------------------------------- strategies
 
-SiteParser = Callable[[BeautifulSoup], list[Entry]]
+SiteParser = Callable[[BeautifulSoup, str], list[Entry]]
 _SITE_PARSERS: dict[str, SiteParser] = {}
 
 
@@ -290,6 +296,30 @@ def _element_text(el) -> str:
         elif node.name in _BREAKS:
             parts.append(" ")
     return "".join(parts)
+
+
+@site_parser("nytimes.com")
+def _nytimes(soup: BeautifulSoup, kind: str) -> list[Entry]:
+    """NYT Book Review lists ("100 Notable Books"): each entry is a "TITLE, by Author" <h3>,
+    after a short genre label (<p>Literary fiction</p>), in "Fiction" / "Nonfiction" <h2>
+    sections. Other NYT layouts find nothing here and fall back to the generic strategies."""
+    entries: list[Entry] = []
+    fiction = None
+    for el in soup.find_all(["h2", "h3"]):
+        text = clean_text(_element_text(el))
+        if el.name == "h2":
+            fiction = fiction_from_text(text) if len(text.split()) <= 3 else None
+            continue
+        entry = parse_line(text, kind)
+        if entry is None:
+            continue
+        label = el.find_previous_sibling("p")
+        label_text = clean_text(label.get_text(" ")) if label else ""
+        if 0 < len(label_text.split()) <= 5 and not label_text.endswith((".", "?", "!")):
+            entry.genre = normalize_genre(label_text)
+        entry.fiction = fiction
+        entries.append(entry)
+    return entries if len(entries) >= 5 else []  # a few stray headings aren't the list
 
 
 def _row_to_line(cells: list[str]) -> str:
@@ -435,7 +465,7 @@ def parse_page(url: str, content: str | None = None, kind: str = DEFAULT_KIND) -
     candidates: list[tuple[str, list[Entry]]] = []
     host = (urlparse(url).hostname or "").removeprefix("www.")
     if soup and host in _SITE_PARSERS:
-        site_entries = _SITE_PARSERS[host](soup)
+        site_entries = _SITE_PARSERS[host](soup, kind)
         if site_entries:
             candidates.append((f"site parser ({host})", site_entries))
     if not candidates:
@@ -451,6 +481,8 @@ def parse_page(url: str, content: str | None = None, kind: str = DEFAULT_KIND) -
 
     list_title = _list_title(soup, url)
     list_year = _list_year(list_title, url)
+    list_genre = genre_from_title(list_title, kind)
+    list_fiction = fiction_from_text(list_title) if mt.has_fiction else None
     warnings: list[str] = []
 
     if not entries:
@@ -482,4 +514,6 @@ def parse_page(url: str, content: str | None = None, kind: str = DEFAULT_KIND) -
         strategy=strategy,
         entries=entries,
         warnings=warnings,
+        list_genre=list_genre,
+        list_fiction=list_fiction,
     )

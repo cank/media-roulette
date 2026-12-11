@@ -3,7 +3,9 @@
   "site_name": "nytimes.com",
   "list_title": "100 Notable Books of 2026",
   "list_year": 2026,
-  "strategy": "elements (headings)",
+  "list_genre": null,
+  "list_fiction": null,
+  "strategy": "site parser (nytimes.com)",
   "warnings": [
     "No rankings found; books will be stored unranked."
   ],
@@ -12,601 +14,801 @@
       "rank": null,
       "creator": "Min Jin Lee",
       "title": "American Hagwon",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Family saga",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Frances Crawford",
       "title": "A Bad, Bad Place",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Mystery",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Kathryn Stockett",
       "title": "The Calamity Club",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Historical fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Paige Lewis",
       "title": "Canon",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Fantasy",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Vicente Luis Mora",
       "title": "Centroeuropa",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Historical fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Karan Mahajan",
       "title": "The Complex",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Colson Whitehead",
       "title": "Cool Machine",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Heist novel",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Marlon James",
       "title": "The Disappearers",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Deb Olin Unferth",
       "title": "Earth 7",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Science fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Gabriele Tergit",
       "title": "Effingers",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Historical fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "M. John Harrison",
       "title": "The End of Everything",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Science fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Paul Yoon",
       "title": "Etna",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Rachel Lynn Solomon",
       "title": "Extracurricular",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Romance",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Eoghan Walls",
       "title": "Field Notes from an Extinction",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Historical fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Patmeena Sabit",
       "title": "Good People",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Caitlin Mullen",
       "title": "Heather",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Mystery",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Harriet Clark",
       "title": "The Hill",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Sigrid Nunez",
       "title": "It Will Come Back to You",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Short stories",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Douglas Stuart",
       "title": "John of John",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Naina Kumar",
       "title": "Just a Highland Fling",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Romance",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Tana French",
       "title": "The Keeper",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Thriller",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Jorie Graham",
       "title": "Killing Spree",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Poetry",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Tayari Jones",
       "title": "Kin",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Historical fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Nelio Biedermann",
       "title": "Lázár",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Madeline Cash",
       "title": "Lost Lambs",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Katy Simpson Smith",
       "title": "The Maltese Version",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Rebecca Perry",
       "title": "May We Feed the King",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Historical fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Yiyun Li",
       "title": "Music Against the Night",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Historical fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "T. Geronimo Johnson",
       "title": "The Occidental Book of the Dead",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Speculative fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Stephen Graham Jones",
       "title": "Off the Reservation",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Horror",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Barbara Kingsolver",
       "title": "Partita",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Alexander Maksik",
       "title": "Passengers",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Ayad Akhtar",
       "title": "The Radiance",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Dorthe Nors",
       "title": "Range",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Kenan Orhan",
       "title": "The Renovation",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Speculative fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Cat Sebastian",
       "title": "Star Shipped",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Romance",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Louise Kennedy",
       "title": "Stations",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Isabel J. Kim",
       "title": "Sublimation",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Science fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Larry Levis",
       "title": "Swirl & Vortex",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Poetry",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Emma Cline",
       "title": "Switzy",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "William T. Vollmann",
       "title": "A Table for Fortune",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "R.F. Kuang",
       "title": "Taipei Story",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Coming-of-age novel",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Daniyal Mueenuddin",
       "title": "This Is Where the Serpent Lives",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Ben Lerner",
       "title": "Transcription",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Lex Croucher",
       "title": "The Unmagical Life of Briar Jones",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Fantasy",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Jordan Harper",
       "title": "A Violent Masterpiece",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Thriller",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Joshua Bennett",
       "title": "We (The People of the United States)",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Poetry",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Heba Al-Wasity",
       "title": "Weavingshaw",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Fantasy",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Ann Patchett",
       "title": "Whistler",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary fiction",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Caro Claire Burke",
       "title": "Yesteryear",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Thriller",
+      "fiction": true
     },
     {
       "rank": null,
       "creator": "Peter Bergen",
       "title": "All the Presidents’ Wars",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Kai Bird with Susan Goldmark",
       "title": "American Scoundrel",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Biography",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Hermione Lee",
       "title": "Anita Brookner",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Kim Ghattas",
       "title": "The Best Kind of American",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Annie Jacobsen",
       "title": "Biological War",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Science",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Wilbert L. Cooper",
       "title": "The Black Shield",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Memoir",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Richard Holmes",
       "title": "The Boundless Deep",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Biography",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Pamela Colloff",
       "title": "Catch the Devil",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Investigation",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Emily Wilson",
       "title": "Crossing the Wine-Dark Sea",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Classics",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Zayd Ayers Dohrn",
       "title": "Dangerous, Dirty, Violent and Young",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Memoir",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Rhae Lynn Barnes",
       "title": "Darkology",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Cultural history",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Anand Gopal",
       "title": "Days of Love and Rage",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Sarah Perry",
       "title": "Death of an Ordinary Man",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Memoir",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Kate Strasdin",
       "title": "Dressing the Queen",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Fashion",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Jazmine Ulloa",
       "title": "El Paso",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "James Lasdun",
       "title": "The Family Man",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "True crime",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Heather Ann Thompson",
       "title": "Fear and Fury",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Emily Eakin",
       "title": "The Frenchmen",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Group biography",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Virginia Eubanks",
       "title": "A Guide to Open Water Lifesaving",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Memoir",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Theo Baker",
       "title": "How to Rule the World",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Exposé",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Jeanna Smialek",
       "title": "The Invisible Hand of Maria Edgeworth",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Biography",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Omer Bartov",
       "title": "Israel",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Current events",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Ada Ferrer",
       "title": "Keeper of My Kin",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Memoir",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Jonathan Cheng",
       "title": "Korean Messiah",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Richard Cooke",
       "title": "The Last Best Place on the Internet",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Tech",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Janet Fash",
       "title": "Lifeguard",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Memoir",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Patrick Radden Keefe",
       "title": "London Falling",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "True crime",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Colin Asher",
       "title": "The Midnight Special",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Music",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Quinn Slobodian and Ben Tarnoff",
       "title": "Muskism",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Current events",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Sophie Pinkham",
       "title": "The Oak and the Larch",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Namwali Serpell",
       "title": "On Morrison",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Literary criticism",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Carissa Véliz",
       "title": "Prophecy",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Tech",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Ben Macintyre",
       "title": "Redwood",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Maggie Haberman and Jonathan Swan",
       "title": "Regime Change",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Politics",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Catherine Ostler",
       "title": "The Renoir Girls",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Jason Burke",
       "title": "The Revolutionists",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Doireann Ni Ghriofa",
       "title": "Said the Dead",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Caroline Tracey",
       "title": "Salt Lakes",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Science",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Rozina Ali",
       "title": "Seasons of Fury",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Gordon Corera",
       "title": "The Spy in the Archive",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Ian Buruma",
       "title": "Stay Alive",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Belle Burden",
       "title": "Strangers",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Alan Taylor",
       "title": "Tower Hill",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Simon Paré-Poupart",
       "title": "Trash!",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Memoir",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Andrea Wulf",
       "title": "The Traveler",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Biography",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Robert Kolker",
       "title": "The Vanishing Family",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Science",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Anna Thomasson",
       "title": "A Vast Horizon",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Art",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Wil Haygood",
       "title": "The War Within a War",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "History",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Meghan O’Gieblyn",
       "title": "Will and Attention",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Memoir",
+      "fiction": false
     },
     {
       "rank": null,
       "creator": "Rachel Aviv",
       "title": "You Won’t Get Free of It",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": "Essays",
+      "fiction": false
     }
   ]
 }

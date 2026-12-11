@@ -25,9 +25,18 @@ def preview(req: ParseRequest) -> ParsePreview:
         site_name=result.site_name,
         list_title=result.list_title,
         list_year=result.list_year,
+        list_genre=result.list_genre,
+        list_fiction=result.list_fiction,
         strategy=result.strategy,
         entries=[
-            ParsedEntry(creator=e.creator[:300], title=e.title[:300], rank=e.rank, release_year=e.release_year)
+            ParsedEntry(
+                creator=e.creator[:300],
+                title=e.title[:300],
+                rank=e.rank,
+                release_year=e.release_year,
+                genre=e.genre,
+                fiction=e.fiction,
+            )
             for e in result.entries
         ],
         warnings=result.warnings,

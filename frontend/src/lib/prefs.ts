@@ -9,9 +9,11 @@ export interface Prefs {
   includeLogged: boolean; // offer items already in the diary when pulling at random
   sourceId: number | null;
   year: number | null;
+  genre: string | null;
+  fiction: boolean | null; // books: true = fiction only, false = nonfiction only
 }
 
-const DEFAULTS: Prefs = { kind: "album", services: {}, includeLogged: false, sourceId: null, year: null };
+const DEFAULTS: Prefs = { kind: "album", services: {}, includeLogged: false, sourceId: null, year: null, genre: null, fiction: null };
 
 export function loadPrefs(): Prefs {
   try {

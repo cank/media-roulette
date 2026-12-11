@@ -47,6 +47,7 @@ class MediaTypeOut(BaseModel):
     noun_verb: str
     again: str
     services: list[ServiceLink]  # url is the template; {q} = search query
+    has_fiction: bool  # items are fiction or nonfiction (books)
 
 
 # ---------- sources ----------
@@ -59,6 +60,8 @@ class SourceOut(ORM):
     site_name: str
     list_title: str
     list_year: int | None
+    genre: str | None = None  # what the whole list covers, if it says
+    fiction: bool | None = None
     imported_at: datetime
     item_count: int = 0
 
@@ -68,6 +71,8 @@ class ParsedEntry(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     release_year: int | None = Field(default=None, ge=1900, le=2100)
     rank: int | None = Field(default=None, ge=1)
+    genre: str | None = Field(default=None, max_length=100)
+    fiction: bool | None = None  # books only; None = unknown
 
 
 class ParseRequest(BaseModel):
@@ -84,6 +89,8 @@ class ParsePreview(BaseModel):
     site_name: str
     list_title: str
     list_year: int | None
+    list_genre: str | None = None  # from the list's title ("Best Mysteries of 2026")
+    list_fiction: bool | None = None
     strategy: str
     entries: list[ParsedEntry]
     warnings: list[str] = []
@@ -95,6 +102,9 @@ class ImportRequest(BaseModel):
     site_name: str | None = None
     list_title: str = Field(min_length=1, max_length=500)
     list_year: int | None = Field(default=None, ge=1900, le=2100)
+    # Defaults for entries that don't give their own.
+    list_genre: str | None = Field(default=None, max_length=100)
+    list_fiction: bool | None = None
     entries: list[ParsedEntry] = Field(min_length=1)
 
 
@@ -133,6 +143,8 @@ class MediaItemOut(ORM):
     creator: str
     title: str
     release_year: int | None
+    genre: str | None
+    fiction: bool | None  # books only
     appearances: list[AppearanceOut]
     # Your current take: the most recent entry's rating (repeats replace it).
     rating: Rating | None = None
@@ -152,6 +164,8 @@ class ItemUpdate(BaseModel):
     creator: str | None = Field(default=None, min_length=1, max_length=300)
     title: str | None = Field(default=None, min_length=1, max_length=300)
     release_year: int | None = Field(default=None, ge=1900, le=2100)
+    genre: str | None = Field(default=None, max_length=100)  # "" or null clears it
+    fiction: bool | None = None
 
 
 # ---------- log entries (diary) ----------

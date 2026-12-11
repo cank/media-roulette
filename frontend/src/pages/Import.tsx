@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api/client";
 import type { Entry, ImportResult, MediaType, ParsePreview, Source } from "../api/types";
-import { cap } from "../lib/text";
+import { cap, fictionLabel } from "../lib/text";
 
 interface Props {
   media: MediaType;
@@ -52,6 +52,8 @@ export function Import({ media, sources, onChanged }: Props) {
         site_name: preview.site_name,
         list_title: preview.list_title,
         list_year: preview.list_year,
+        list_genre: preview.list_genre,
+        list_fiction: media.has_fiction ? preview.list_fiction : null,
         entries: clean,
       });
       setResult(r);
@@ -170,6 +172,25 @@ export function Import({ media, sources, onChanged }: Props) {
               />
             </label>
           </div>
+          <div className="row wrap">
+            <label className="grow">
+              <span>Genre of the whole list</span>
+              <input
+                placeholder="e.g. Crime fiction (optional)"
+                value={preview.list_genre ?? ""}
+                onChange={(e) => setPreview({ ...preview, list_genre: e.target.value || null })}
+              />
+            </label>
+            {media.has_fiction && (
+              <label>
+                <span>Whole list is</span>
+                <FictionSelect value={preview.list_fiction} onChange={(list_fiction) => setPreview({ ...preview, list_fiction })} blank="Mixed / not sure" />
+              </label>
+            )}
+          </div>
+          <p className="muted small">
+            These apply to {media.noun_plural} that don't have their own genre{media.has_fiction ? " or fiction / nonfiction setting" : ""} below.
+          </p>
           {preview.warnings.map((w) => (
             <p key={w} className="warning">
               {w}
@@ -187,6 +208,8 @@ export function Import({ media, sources, onChanged }: Props) {
                   <th>{media.creator_label}</th>
                   <th>Title</th>
                   <th>Year</th>
+                  <th>Genre</th>
+                  {media.has_fiction && <th>Fiction / nonfiction</th>}
                   <th />
                 </tr>
               </thead>
@@ -209,6 +232,22 @@ export function Import({ media, sources, onChanged }: Props) {
                         onChange={(e) => edit(i, { release_year: num(e.target.value) })}
                       />
                     </td>
+                    <td>
+                      <input
+                        value={x.genre ?? ""}
+                        placeholder={preview.list_genre ?? ""}
+                        onChange={(e) => edit(i, { genre: e.target.value || null })}
+                      />
+                    </td>
+                    {media.has_fiction && (
+                      <td>
+                        <FictionSelect
+                          value={x.fiction ?? null}
+                          onChange={(fiction) => edit(i, { fiction })}
+                          blank={fictionLabel(preview.list_fiction) ? `(${fictionLabel(preview.list_fiction)})` : "—"}
+                        />
+                      </td>
+                    )}
                     <td>
                       <button className="link-btn" onClick={() => setEntries((xs) => xs.filter((_, j) => j !== i))} aria-label="Remove row">
                         ✕
@@ -260,5 +299,15 @@ export function Import({ media, sources, onChanged }: Props) {
         </ul>
       </div>
     </section>
+  );
+}
+
+function FictionSelect({ value, onChange, blank }: { value: boolean | null; onChange: (v: boolean | null) => void; blank: string }) {
+  return (
+    <select value={value === null ? "" : String(value)} onChange={(e) => onChange(e.target.value === "" ? null : e.target.value === "true")}>
+      <option value="">{blank}</option>
+      <option value="true">Fiction</option>
+      <option value="false">Nonfiction</option>
+    </select>
   );
 }

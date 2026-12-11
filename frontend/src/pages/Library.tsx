@@ -1,34 +1,46 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { MediaItem, MediaType, SortOrder, Source, StatusFilter } from "../api/types";
-import { SourceYearFilters } from "../components/Filters";
+import { ItemFilters, type ItemFilterValues } from "../components/Filters";
 import { Take } from "../components/Take";
-import { cap } from "../lib/text";
+import { cap, genreLine } from "../lib/text";
 
 interface Props {
   media: MediaType;
   sources: Source[];
   years: number[];
+  genres: string[];
   onOpen: (item: MediaItem) => void;
   onLog: (item: MediaItem) => void;
   version: number; // bump to reload after imports/ratings
 }
 
 const PAGE = 50;
+const NO_FILTERS: ItemFilterValues = { sourceId: null, year: null, genre: null, fiction: null };
 
-export function Library({ media, sources, years, onOpen, onLog, version }: Props) {
+export function Library({ media, sources, years, genres, onOpen, onLog, version }: Props) {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<StatusFilter>("any");
   const [sort, setSort] = useState<SortOrder>("creator");
-  const [sourceId, setSourceId] = useState<number | null>(null);
-  const [year, setYear] = useState<number | null>(null);
+  const [filters, setFilters] = useState<ItemFilterValues>(NO_FILTERS);
   const [items, setItems] = useState<MediaItem[]>([]);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const load = async (offset: number) => {
     try {
-      const page = await api.items({ kind: media.kind, q, status, sort, source_id: sourceId, year, limit: PAGE, offset });
+      const page = await api.items({
+        kind: media.kind,
+        q,
+        status,
+        sort,
+        source_id: filters.sourceId,
+        year: filters.year,
+        genre: filters.genre,
+        fiction: filters.fiction,
+        limit: PAGE,
+        offset,
+      });
       setItems((prev) => (offset === 0 ? page.items : [...prev, ...page.items]));
       setTotal(page.total);
       setError(null);
@@ -41,13 +53,10 @@ export function Library({ media, sources, years, onOpen, onLog, version }: Props
     const t = setTimeout(() => load(0), 200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [media.kind, q, status, sort, sourceId, year, version]);
+  }, [media.kind, q, status, sort, filters, version]);
 
   // Filters that belong to another kind's lists don't carry over.
-  useEffect(() => {
-    setSourceId(null);
-    setYear(null);
-  }, [media.kind]);
+  useEffect(() => setFilters(NO_FILTERS), [media.kind]);
 
   const remove = async (a: MediaItem) => {
     if (!confirm(`Remove “${a.title}” by ${a.creator} from your library?`)) return;
@@ -63,7 +72,14 @@ export function Library({ media, sources, years, onOpen, onLog, version }: Props
           <span>Search</span>
           <input type="search" placeholder={`${media.creator_label} or title`} value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
-        <SourceYearFilters sources={sources} years={years} sourceId={sourceId} year={year} onSource={setSourceId} onYear={setYear} />
+        <ItemFilters
+          media={media}
+          sources={sources}
+          years={years}
+          genres={genres}
+          value={filters}
+          onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))}
+        />
         <label>
           <span>Status</span>
           <select value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
@@ -98,7 +114,8 @@ export function Library({ media, sources, years, onOpen, onLog, version }: Props
               <strong>{a.title}</strong>
               <span>{a.creator}</span>
               <span className="muted small">
-                {a.release_year ?? "—"} ·{" "}
+                {a.release_year ?? "—"}
+                {genreLine(a) && ` · ${genreLine(a)}`} ·{" "}
                 {a.appearances.map((ap) => `${ap.site_name}${ap.rank ? ` #${ap.rank}` : ""}`).join(", ")}
               </span>
               <Take item={a} media={media} />

@@ -5,6 +5,7 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..genres import normalize_genre
 from ..media_types import media_type
 from ..models import Appearance, LogEntry, MediaItem
 from ..normalize import clean_text, match_key
@@ -36,6 +37,8 @@ def _filtered(
     year: int | None,
     status: StatusFilter = "any",
     q: str | None = None,
+    genre: str | None = None,
+    fiction: bool | None = None,
 ):
     stmt = select(MediaItem)
     if kind is not None:
@@ -44,6 +47,10 @@ def _filtered(
         stmt = stmt.where(MediaItem.appearances.any(Appearance.source_id == source_id))
     if year is not None:
         stmt = stmt.where(MediaItem.release_year == year)
+    if genre:
+        stmt = stmt.where(MediaItem.genre == normalize_genre(genre))
+    if fiction is not None:
+        stmt = stmt.where(MediaItem.fiction == fiction)
     if q:
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(MediaItem.creator.ilike(like), MediaItem.title.ilike(like)))
@@ -74,13 +81,15 @@ def list_items(
     q: str | None = None,
     source_id: int | None = None,
     year: int | None = None,
+    genre: str | None = None,
+    fiction: bool | None = Query(None, description="Books only: true = fiction, false = nonfiction"),
     status: StatusFilter = "any",
     sort: SortOrder = "creator",
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ) -> ItemPage:
-    stmt = _filtered(kind, source_id, year, status, q)
+    stmt = _filtered(kind, source_id, year, status, q, genre, fiction)
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     items = db.scalars(_sorted(stmt, sort).limit(limit).offset(offset)).all()
     return ItemPage(items=[item_out(a) for a in items], total=total)
@@ -91,17 +100,19 @@ def random_item(
     kind: Kind,
     source_id: int | None = None,
     year: int | None = None,
+    genre: str | None = None,
+    fiction: bool | None = None,
     include_logged: bool = Query(False, description="Also offer items you've already logged"),
     exclude_id: int | None = Query(None, description="Don't return this item (for 'pull again')"),
     db: Session = Depends(get_db),
 ) -> MediaItemOut:
     status: StatusFilter = "any" if include_logged else "unlogged"
-    stmt = _filtered(kind, source_id, year, status)
+    stmt = _filtered(kind, source_id, year, status, genre=genre, fiction=fiction)
     if exclude_id is not None:
         stmt = stmt.where(MediaItem.id != exclude_id)
     item = db.scalar(stmt.order_by(func.random()).limit(1))
     if item is None and exclude_id is not None:  # only one candidate left
-        item = db.scalar(_filtered(kind, source_id, year, status).limit(1))
+        item = db.scalar(_filtered(kind, source_id, year, status, genre=genre, fiction=fiction).limit(1))
     if item is None:
         mt = media_type(kind)
         raise HTTPException(404, f"No {mt.noun_plural} match. Import a list, or include {mt.noun_plural} you've already logged.")
@@ -114,6 +125,14 @@ def years(kind: Kind | None = None, db: Session = Depends(get_db)) -> list[int]:
     if kind is not None:
         stmt = stmt.where(MediaItem.kind == kind)
     return list(db.scalars(stmt.distinct().order_by(MediaItem.release_year.desc())))
+
+
+@router.get("/genres", response_model=list[str])
+def genres(kind: Kind | None = None, db: Session = Depends(get_db)) -> list[str]:
+    stmt = select(MediaItem.genre).where(MediaItem.genre.is_not(None))
+    if kind is not None:
+        stmt = stmt.where(MediaItem.kind == kind)
+    return list(db.scalars(stmt.distinct().order_by(MediaItem.genre)))
 
 
 @router.get("/{item_id}", response_model=MediaItemOut)
@@ -136,6 +155,12 @@ def update_item(item_id: int, body: ItemUpdate, db: Session = Depends(get_db)) -
         item.title = clean_text(data["title"])
     if "release_year" in data:
         item.release_year = data["release_year"]
+    if "genre" in data:
+        item.genre = normalize_genre(data["genre"])
+    if "fiction" in data:
+        if data["fiction"] is not None and not media_type(item.kind).has_fiction:
+            raise HTTPException(422, f"{media_type(item.kind).noun_plural.capitalize()} aren't fiction or nonfiction")
+        item.fiction = data["fiction"]
     item.match_key = match_key(item.creator, item.title)
     clash = find_conflict(db, item.kind, item.match_key, item.release_year, exclude_id=item.id)
     if clash:

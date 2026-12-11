@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { LogEntry, MediaItem, MediaType, ServiceLink } from "../api/types";
 import { copyText } from "../lib/clipboard";
 import { formatDate } from "../lib/dates";
+import { genreLine } from "../lib/text";
 import { RatingBadge } from "./Rating";
 import { Take } from "./Take";
 
@@ -39,6 +40,7 @@ export function ItemCard({ item, media, preferredService, onGo, onLog, onEditEnt
         <p className="item-creator">{item.creator}</p>
         <p className="item-meta">
           {item.release_year ?? "Year unknown"}
+          {genreLine(item) && <span>· {genreLine(item)}</span>}
           <Take item={item} media={media} size="md" />
         </p>
 

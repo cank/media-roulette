@@ -26,6 +26,7 @@ export default function App() {
   const [item, setItem] = useState<MediaItem | null>(null);
   const [sources, setSources] = useState<Source[]>([]);
   const [years, setYears] = useState<number[]>([]);
+  const [genres, setGenres] = useState<string[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [version, setVersion] = useState(0);
   const [offline, setOffline] = useState(false);
@@ -56,9 +57,10 @@ export default function App() {
 
   const reload = useCallback(async () => {
     try {
-      const [s, y, st] = await Promise.all([api.sources(kind), api.years(kind), api.stats(kind)]);
+      const [s, y, g, st] = await Promise.all([api.sources(kind), api.years(kind), api.genres(kind), api.stats(kind)]);
       setSources(s);
       setYears(y);
+      setGenres(g);
       setStats(st);
       setOffline(false);
     } catch {
@@ -79,9 +81,15 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sources]);
 
+  // Same for a genre no item has any more.
+  useEffect(() => {
+    if (prefs.genre !== null && !genres.includes(prefs.genre)) setPrefs({ ...prefs, genre: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [genres]);
+
   const switchKind = (k: Kind) => {
     if (k === kind) return;
-    setPrefs({ ...prefs, kind: k, sourceId: null, year: null });
+    setPrefs({ ...prefs, kind: k, sourceId: null, year: null, genre: null, fiction: null });
     setItem(null);
     setLogTarget(null);
   };
@@ -114,7 +122,7 @@ export default function App() {
   };
 
   const open = (a: MediaItem) => {
-    if (a.kind !== kind) setPrefs({ ...prefs, kind: a.kind, sourceId: null, year: null });
+    if (a.kind !== kind) setPrefs({ ...prefs, kind: a.kind, sourceId: null, year: null, genre: null, fiction: null });
     setItem(a);
     setTab("discover");
   };
@@ -183,6 +191,7 @@ export default function App() {
             setPrefs={setPrefs}
             sources={sources}
             years={years}
+            genres={genres}
             onGo={onGo}
             onLog={(a) => setLogTarget({ mode: "new", item: a })}
             onEditEntry={(a, entry) => setLogTarget({ mode: "edit", item: a, entry })}
@@ -191,7 +200,7 @@ export default function App() {
           />
         )}
         {tab === "library" && (
-          <Library media={media} sources={sources} years={years} version={version} onLog={(a) => setLogTarget({ mode: "new", item: a })} onOpen={open} />
+          <Library media={media} sources={sources} years={years} genres={genres} version={version} onLog={(a) => setLogTarget({ mode: "new", item: a })} onOpen={open} />
         )}
         {tab === "diary" && <Diary media={media} version={version} onEdit={(a, entry) => setLogTarget({ mode: "edit", item: a, entry })} onOpen={open} />}
         {tab === "import" && <Import media={media} sources={sources} onChanged={reload} />}

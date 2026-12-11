@@ -34,6 +34,7 @@ class MediaType:
     noun_verb: str  # "listen" as a noun: "log a listen", "2 listens"
     again: str  # "Relisten" — a repeat in the diary
     services: tuple[Service, ...]
+    has_fiction: bool = False  # items are fiction or nonfiction (books; music has no such split)
 
     def search_text(self, creator: str, title: str) -> str:
         return f"{creator} – {title}"
@@ -87,6 +88,7 @@ BOOKS = MediaType(
         Service("audible", "Audible", "https://www.audible.com/search?keywords={q}"),
         Service("libby", "Libby", "https://libbyapp.com/search/library/search/query-{q}/page-1"),
     ),
+    has_fiction=True,
 )
 
 MEDIA_TYPES: dict[str, MediaType] = {m.kind: m for m in (MUSIC, BOOKS)}

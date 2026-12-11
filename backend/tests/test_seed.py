@@ -29,10 +29,19 @@ def _as_snapshot(result) -> dict:
         "site_name": result.site_name,
         "list_title": result.list_title,
         "list_year": result.list_year,
+        "list_genre": result.list_genre,
+        "list_fiction": result.list_fiction,
         "strategy": result.strategy,
         "warnings": result.warnings,
         "entries": [
-            {"rank": e.rank, "creator": e.creator, "title": e.title, "release_year": e.release_year}
+            {
+                "rank": e.rank,
+                "creator": e.creator,
+                "title": e.title,
+                "release_year": e.release_year,
+                "genre": e.genre,
+                "fiction": e.fiction,
+            }
             for e in result.entries
         ],
     }
@@ -82,6 +91,20 @@ def test_nyt_notable_books_2026_highlights():
     assert by_title["Crossing the Wine-Dark Sea"] == "Emily Wilson"
     assert by_title["Regime Change"] == "Maggie Haberman and Jonathan Swan"
     assert all(e.rank is None and e.release_year == 2026 for e in r.entries)
+
+
+def test_nyt_notable_books_2026_genres():
+    """Each NYT entry sits under a genre label, inside a "Fiction" or "Nonfiction" section."""
+    r = parse_seed(next(s for s in SEEDS if s.name == "nytimes-notable-books"))
+    assert r.strategy == "site parser (nytimes.com)"
+    by_title = {e.title: e for e in r.entries}
+    assert (by_title["The Disappearers"].genre, by_title["The Disappearers"].fiction) == ("Literary fiction", True)
+    assert (by_title["Korean Messiah"].genre, by_title["Korean Messiah"].fiction) == ("History", False)
+    assert by_title["Regime Change"].fiction is False
+    assert sum(e.fiction is True for e in r.entries) == sum(e.fiction is False for e in r.entries) == 50
+    # The page sets some labels in capitals and some not; they're one genre either way.
+    assert sum(e.genre == "Literary fiction" for e in r.entries) == 19
+    assert r.list_genre is None  # "100 Notable Books" names no genre
 
 
 def test_bootstrap_loads_saved_lists_and_is_repeatable(db):

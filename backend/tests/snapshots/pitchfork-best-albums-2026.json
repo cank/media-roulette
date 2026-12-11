@@ -3,6 +3,8 @@
   "site_name": "Pitchfork",
   "list_title": "The 50 Best Albums of 2026",
   "list_year": 2026,
+  "list_genre": null,
+  "list_fiction": null,
   "strategy": "stacked",
   "warnings": [],
   "entries": [
@@ -10,301 +12,401 @@
       "rank": 1,
       "creator": "Tinashe",
       "title": "Popstar",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 2,
       "creator": "underscores",
       "title": "U",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 3,
       "creator": "Cameron Winter",
       "title": "Live at Carnegie Hall",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 4,
       "creator": "Wendy Eisenberg",
       "title": "Wendy Eisenberg",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 5,
       "creator": "Aldous Harding",
       "title": "Train on the Island",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 6,
       "creator": "Slayyyter",
       "title": "WOR$T GIRL IN AMERICA",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 7,
       "creator": "Fine",
       "title": "Jazz dreams",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 8,
       "creator": "Nirosta Steel",
       "title": "MY SKYSCRAPER",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 9,
       "creator": "Sideshow",
       "title": "TIGRAY FUNK",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 10,
       "creator": "Ana Roxanne",
       "title": "Poem 1",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 11,
       "creator": "SML",
       "title": "Spontaneous Music Live",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 12,
       "creator": "Charli xcx",
       "title": "Music, Fashion, Film",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 13,
       "creator": "My New Band Believe",
       "title": "My New Band Believe",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 14,
       "creator": "@",
       "title": "Autosmile",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 15,
       "creator": "Kelela",
       "title": "new avatar",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 16,
       "creator": "L’Rain",
       "title": "fata morgana",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 17,
       "creator": "Olivia Rodrigo",
       "title": "you seem pretty sad for a girl so in love",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 18,
       "creator": "Rylo Rodriguez",
       "title": "S.K.A.T.E.",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 19,
       "creator": "Atlas Sound",
       "title": "Thanatos",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 20,
       "creator": "Grace Ives",
       "title": "Girlfriend",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 21,
       "creator": "Djrum",
       "title": "DJ-Kicks",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 22,
       "creator": "Tara Clerkin Trio",
       "title": "Somewhere Good",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 23,
       "creator": "Phoebe Bridgers",
       "title": "Lost Weekend",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 24,
       "creator": "Picture",
       "title": "Uuuuuuuu",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 25,
       "creator": "Bill Orcutt",
       "title": "Music in Continuous Motion",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 26,
       "creator": "Jeff Parker / ETA IVtet",
       "title": "Happy Today",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 27,
       "creator": "Boards of Canada",
       "title": "Inferno",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 28,
       "creator": "Ratboys",
       "title": "Singin’ to an Empty Chair",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 29,
       "creator": "Lambchop",
       "title": "Punching the Clown",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 30,
       "creator": "Loidis",
       "title": "From the Toolkit of Lovers",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 31,
       "creator": "Zel",
       "title": "Still Right Here",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 32,
       "creator": "300SkullsAndCounting / Jenny Sparks",
       "title": "THIS IS SPA TOWN!",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 33,
       "creator": "Mandy, Indiana",
       "title": "URGH",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 34,
       "creator": "Worldpeace DMT",
       "title": "Stick Around for Tea",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 35,
       "creator": "Twisted Teens",
       "title": "Blame the Clown",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 36,
       "creator": "Armand Hammer",
       "title": "Snakes & Ladders",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 37,
       "creator": "The Femcels",
       "title": "I Have to Get Hotter",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 38,
       "creator": "B0YG1RL / NOVAGANG",
       "title": "EXIT 2B",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 39,
       "creator": "Los Thuthanaka",
       "title": "Wak’a",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 40,
       "creator": "xaviersobased",
       "title": "Xavier",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 41,
       "creator": "Marina Herlop",
       "title": "Dja Dja",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 42,
       "creator": "Gilla Band",
       "title": "Pugnello",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 43,
       "creator": "This Is Lorelei",
       "title": "The Singer in My Band",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 44,
       "creator": "Madonna",
       "title": "CONFESSIONS II",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 45,
       "creator": "Star Moles",
       "title": "Highway to Hell",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 46,
       "creator": "Lex Walton",
       "title": "ULTIMATE LOVE FOREVER",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 47,
       "creator": "Chanel Beads",
       "title": "Your Day Will Come",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 48,
       "creator": "The Avalanches",
       "title": "No Bad Memories",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 49,
       "creator": "Neurosis",
       "title": "An Undying Love for a Burning World",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     },
     {
       "rank": 50,
       "creator": "Feeble Little Horse",
       "title": "bitknot",
-      "release_year": 2026
+      "release_year": 2026,
+      "genre": null,
+      "fiction": null
     }
   ]
 }

@@ -83,8 +83,17 @@ def bootstrap(db: Session) -> list[tuple[SeedPage, int, int]]:
                 site_name=parsed.site_name,
                 list_title=parsed.list_title,
                 list_year=parsed.list_year,
+                list_genre=parsed.list_genre,
+                list_fiction=parsed.list_fiction,
                 entries=[
-                    ParsedEntry(creator=e.creator, title=e.title, rank=e.rank, release_year=e.release_year)
+                    ParsedEntry(
+                        creator=e.creator,
+                        title=e.title,
+                        rank=e.rank,
+                        release_year=e.release_year,
+                        genre=e.genre,
+                        fiction=e.fiction,
+                    )
                     for e in parsed.entries
                 ],
             ),

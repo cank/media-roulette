@@ -16,6 +16,7 @@ if models and migrations disagree.
 from datetime import date, datetime, timezone
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -51,6 +52,8 @@ class MediaItem(Base):
     creator: Mapped[str] = mapped_column(String(300))  # artist, author, director, …
     title: Mapped[str] = mapped_column(String(300))
     release_year: Mapped[int | None] = mapped_column(Integer)
+    genre: Mapped[str | None] = mapped_column(String(100), index=True)  # "Literary fiction", "Hip-hop"
+    fiction: Mapped[bool | None] = mapped_column(Boolean)  # books only (MediaType.has_fiction); None = unknown
     # Normalized "creator|title" so the same item from different lists merges into one row.
     # Not unique on its own: creators sometimes reuse a title (see services/matching.py).
     match_key: Mapped[str] = mapped_column(String(700), index=True)
@@ -96,6 +99,10 @@ class Source(Base):
     site_name: Mapped[str] = mapped_column(String(200))  # e.g. "pitchfork.com"
     list_title: Mapped[str] = mapped_column(String(500))  # e.g. "The 50 Best Albums of 2025"
     list_year: Mapped[int | None] = mapped_column(Integer)
+    # What the whole list covers, e.g. "Top 10 Crime Fiction Books" -> Crime fiction, fiction.
+    # Entries without their own genre / fiction take these when imported.
+    genre: Mapped[str | None] = mapped_column(String(100))
+    fiction: Mapped[bool | None] = mapped_column(Boolean)
     imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     appearances: Mapped[list["Appearance"]] = relationship(

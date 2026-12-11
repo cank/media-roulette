@@ -29,6 +29,7 @@ def media_type_out(m: MediaType) -> MediaTypeOut:
         noun_verb=m.noun_verb,
         again=m.again,
         services=[ServiceLink(id=s.id, name=s.name, url=s.url) for s in m.services],
+        has_fiction=m.has_fiction,
     )
 
 
@@ -65,6 +66,8 @@ def item_out(item: MediaItem) -> MediaItemOut:
         creator=item.creator,
         title=item.title,
         release_year=item.release_year,
+        genre=item.genre,
+        fiction=item.fiction,
         appearances=[
             AppearanceOut(
                 source_id=a.source_id,

@@ -62,23 +62,37 @@ export const api = {
   stats: (kind?: Kind) => request<Stats>("GET", "/api/stats", { query: { kind } }),
 
   // items (albums, books, …)
-  randomItem: (q: { kind: Kind; source_id?: number | null; year?: number | null; include_logged?: boolean; exclude_id?: number | null }) =>
+  randomItem: (q: {
+    kind: Kind;
+    source_id?: number | null;
+    year?: number | null;
+    genre?: string | null;
+    fiction?: boolean | null;
+    include_logged?: boolean;
+    exclude_id?: number | null;
+  }) =>
     request<MediaItem>("GET", "/api/items/random", { query: q }),
   items: (q: {
     kind?: Kind;
     q?: string;
     source_id?: number | null;
     year?: number | null;
+    genre?: string | null;
+    fiction?: boolean | null;
     status?: StatusFilter;
     sort?: SortOrder;
     limit?: number;
     offset?: number;
   }) => request<ItemPage>("GET", "/api/items", { query: q }),
   item: (id: number) => request<MediaItem>("GET", `/api/items/${id}`),
-  updateItem: (id: number, body: { creator?: string; title?: string; release_year?: number | null }) =>
+  updateItem: (
+    id: number,
+    body: { creator?: string; title?: string; release_year?: number | null; genre?: string | null; fiction?: boolean | null },
+  ) =>
     request<MediaItem>("PATCH", `/api/items/${id}`, { body }),
   deleteItem: (id: number) => request<void>("DELETE", `/api/items/${id}`),
   years: (kind?: Kind) => request<number[]>("GET", "/api/items/years", { query: { kind } }),
+  genres: (kind?: Kind) => request<string[]>("GET", "/api/items/genres", { query: { kind } }),
 
   // sources
   sources: (kind?: Kind) => request<Source[]>("GET", "/api/sources", { query: { kind } }),

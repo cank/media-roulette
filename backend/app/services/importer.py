@@ -6,6 +6,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..genres import normalize_genre, resolve
+from ..media_types import media_type
 from ..models import Appearance, MediaItem, Source
 from ..normalize import clean_text, match_key
 from ..schemas import ImportRequest
@@ -24,6 +26,9 @@ def import_list(db: Session, req: ImportRequest) -> tuple[Source, int, int]:
     source.site_name = clean_text(req.site_name or "") or (urlparse(url).hostname or url).removeprefix("www.")
     source.list_title = clean_text(req.list_title)
     source.list_year = req.list_year
+    has_fiction = media_type(req.kind).has_fiction
+    source.genre = normalize_genre(req.list_genre)
+    source.fiction = req.list_fiction if has_fiction else None
     db.flush()
 
     model = MediaItem.class_for(req.kind)
@@ -36,10 +41,13 @@ def import_list(db: Session, req: ImportRequest) -> tuple[Source, int, int]:
         if not creator or not title:
             continue
         key = match_key(creator, title)
+        genre, fiction = resolve(has_fiction, entry.genre, entry.fiction, req.list_genre, req.list_fiction)
 
         item = find_item(db, req.kind, key, entry.release_year)
         if item is None:
-            item = model(creator=creator, title=title, release_year=entry.release_year, match_key=key)
+            item = model(
+                creator=creator, title=title, release_year=entry.release_year, genre=genre, fiction=fiction, match_key=key
+            )
             db.add(item)
             db.flush()
             created += 1
@@ -47,8 +55,13 @@ def import_list(db: Session, req: ImportRequest) -> tuple[Source, int, int]:
             continue
         else:
             matched += 1
+            # Fill in what the item didn't know; never overwrite what it did (or what you set).
             if item.release_year is None and entry.release_year:
                 item.release_year = entry.release_year
+            if item.genre is None:
+                item.genre = genre
+            if item.fiction is None:
+                item.fiction = fiction
         kept.add(item.id)
 
         app = previous.get(item.id)

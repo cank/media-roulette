@@ -22,6 +22,7 @@ export interface MediaType {
   noun_verb: string; // "listen" (a listen, 2 listens)
   again: string; // "Relisten"
   services: ServiceLink[]; // url is a template
+  has_fiction: boolean; // items are fiction or nonfiction (books)
 }
 
 export interface Appearance {
@@ -52,6 +53,8 @@ export interface MediaItem {
   creator: string; // artist, author, …
   title: string;
   release_year: number | null;
+  genre: string | null; // "Literary fiction", "Hip-hop"
+  fiction: boolean | null; // books only; null = unknown
   appearances: Appearance[];
   /** Your current take = the latest entry's rating. */
   rating: Rating | null;
@@ -89,6 +92,8 @@ export interface Source {
   site_name: string;
   list_title: string;
   list_year: number | null;
+  genre: string | null; // what the whole list covers
+  fiction: boolean | null;
   imported_at: string;
   item_count: number;
 }
@@ -98,6 +103,8 @@ export interface Entry {
   title: string;
   release_year: number | null;
   rank: number | null;
+  genre?: string | null;
+  fiction?: boolean | null;
 }
 
 export interface ParsePreview {
@@ -106,6 +113,8 @@ export interface ParsePreview {
   site_name: string;
   list_title: string;
   list_year: number | null;
+  list_genre: string | null; // from the list's title; applies to entries without their own
+  list_fiction: boolean | null;
   strategy: string;
   entries: Entry[];
   warnings: string[];
@@ -117,6 +126,8 @@ export interface ImportRequest {
   site_name?: string | null;
   list_title: string;
   list_year: number | null;
+  list_genre?: string | null;
+  list_fiction?: boolean | null;
   entries: Entry[];
 }
 

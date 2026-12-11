@@ -314,3 +314,55 @@ def test_preview_book_list_pasted(client):
     assert [(e["creator"], e["title"]) for e in body["entries"]] == [
         ("Percival Everett", "James"), ("Kaveh Akbar", "Martyr!"), ("Miranda July", "All Fours"),
     ]
+
+
+def test_genre_and_fiction_from_list_and_entries(client):
+    body = {
+        "url": "https://example.com/best-crime-2026",
+        "kind": "book",
+        "list_title": "Top 10 Crime Fiction Books of 2026",
+        "list_genre": "Crime fiction",
+        "list_fiction": True,
+        "entries": [
+            {"creator": "Tana French", "title": "The Keeper"},  # takes the list's
+            {"creator": "Rachel Aviv", "title": "You Won't Get Free of It", "genre": "MEMOIR"},  # its own
+        ],
+    }
+    r = client.post("/api/sources", json=body)
+    assert r.status_code == 201, r.text
+    assert (r.json()["source"]["genre"], r.json()["source"]["fiction"]) == ("Crime fiction", True)
+    got = {i["title"]: (i["genre"], i["fiction"]) for i in _items(client, kind="book")}
+    assert got == {"The Keeper": ("Crime fiction", True), "You Won't Get Free of It": ("Memoir", False)}
+
+    # Another list doesn't overwrite what's known, and filters find each.
+    _import(client, "https://example.com/notable", [{"creator": "Tana French", "title": "The Keeper", "genre": "Thriller"}], kind="book")
+    assert [i["genre"] for i in _items(client, kind="book", fiction=True)] == ["Crime fiction"]
+    assert [i["title"] for i in _items(client, kind="book", genre="memoir")] == ["You Won't Get Free of It"]
+    assert client.get("/api/items/genres", params={"kind": "book"}).json() == ["Crime fiction", "Memoir"]
+    pulled = client.get("/api/items/random", params={"kind": "book", "fiction": False}).json()
+    assert pulled["title"] == "You Won't Get Free of It"
+
+
+def test_preview_reads_genre_from_list_title(client):
+    text = "1. The Keeper, by Tana French\n2. Heather, by Caitlin Mullen\n"
+    r = client.post(
+        "/api/sources/preview",
+        json={"url": "https://example.com/best-mysteries-2026", "kind": "book", "content": text},
+    ).json()
+    # No <title> in pasted text, so the list's name (and genre) comes from the URL.
+    assert (r["list_genre"], r["list_fiction"]) == ("Mystery", None)
+    assert [e["genre"] for e in r["entries"]] == [None, None]  # the list's genre applies on save
+
+
+def test_edit_genre_and_fiction(client):
+    _import(client, "https://example.com/b", [{"creator": "Ann Patchett", "title": "Whistler"}], kind="book")
+    _import(client, "https://example.com/a", [{"creator": "Tinashe", "title": "Popstar"}])
+    book = _items(client, kind="book")[0]
+    r = client.patch(f"/api/items/{book['id']}", json={"genre": "literary FICTION", "fiction": True})
+    assert (r.json()["genre"], r.json()["fiction"]) == ("Literary fiction", True)
+    r = client.patch(f"/api/items/{book['id']}", json={"genre": ""})
+    assert r.json()["genre"] is None
+
+    album = _items(client, kind="album")[0]
+    assert client.patch(f"/api/items/{album['id']}", json={"genre": "Pop"}).json()["genre"] == "Pop"
+    assert client.patch(f"/api/items/{album['id']}", json={"fiction": True}).status_code == 422

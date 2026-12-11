@@ -22,7 +22,7 @@ Commands live in the `Makefile`; run them from the project root (`make` alone li
 | `make backend`  | run only the API, on http://localhost:8000 |
 | `make frontend` | run only the web app, on http://localhost:5173 |
 | `make test`     | run the backend tests |
-| `make seed-add URL=… [KIND=book]` | download a list page and add it to the saved set |
+| `make seed-add URL=… [KIND=book] [FILE=page.html]` | download a list page (or use one saved from your browser) and add it to the saved set |
 | `make migrate`  | apply pending database migrations (the app also does this on startup) |
 | `make migration MSG="…"` | generate a migration from model changes |
 
@@ -37,18 +37,23 @@ Settings (environment variables): `ALBUM_DB_URL` (default `sqlite:///backend/alb
 ## How it works
 
 ### Bootstrap mode (preloaded lists)
-`backend/app/seed/` holds saved copies of real list pages (gzipped HTML, exactly as downloaded)
+`backend/app/seed/` holds saved copies of real list pages (gzipped HTML, exactly as downloaded or saved)
 and a `manifest.json` naming each page's original URL. `make bootstrap` runs every saved page
 through the normal parser and imports it — no network access. It's safe to run again: lists
 already in the database are updated in place and your diary is kept.
 
-Currently saved: Pitchfork, *The 50 Best Albums of 2026* (saved 2026-12-09).
+Currently saved:
+- Pitchfork, *The 50 Best Albums of 2026* (saved 2026-12-09)
+- The New York Times, *100 Notable Books of 2026* (saved 2026-12-11, from a browser: the NYT
+  blocks downloads). Each book carries the page's genre label and its Fiction / Nonfiction section.
 
 The same files are the parser's test fixtures. `tests/test_seed.py` parses each one and
 compares the result with a reviewed snapshot in `tests/snapshots/<name>.json`, so any parser
 change that alters a real list's output fails the tests.
 
-To add a list: `make seed-add URL=https://…` (`KIND=book` for a book list), then `make test`. The first run writes the new
+To add a list: `make seed-add URL=https://…` (`KIND=book` for a book list), then `make test`.
+If the site blocks downloads, save the page in your browser (File → Save Page As…) and pass it
+with `FILE=~/Downloads/page.html`; the URL is still recorded as the list's address. The first run writes the new
 snapshot and fails on purpose so you look at it; check the entries, then run the tests again.
 If you change the parser on purpose, regenerate snapshots with
 `cd backend && UPDATE_SNAPSHOTS=1 uv run pytest tests/test_seed.py` and review the git diff.
