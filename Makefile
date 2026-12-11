@@ -21,9 +21,9 @@ install: ## Install backend and frontend dependencies
 bootstrap: ## Preload the saved lists into the database (works offline)
 	cd backend && uv run python -m app.bootstrap
 
-seed-add: ## Save a list page for bootstrap/tests: make seed-add URL=https://... [KIND=book]
-	@test -n "$(URL)" || (echo "usage: make seed-add URL=https://... [KIND=book]" && exit 1)
-	cd backend && uv run python -m app.bootstrap add "$(URL)" --kind "$(or $(KIND),album)"
+seed-add: ## Save a list page for bootstrap/tests: make seed-add URL=https://... [KIND=book] [FILE=saved.html]
+	@test -n "$(URL)" || (echo "usage: make seed-add URL=https://... [KIND=book] [FILE=saved.html]" && exit 1)
+	cd backend && uv run python -m app.bootstrap add "$(URL)" --kind "$(or $(KIND),album)" $(if $(FILE),--file "$(if $(filter ~%,$(FILE)),$(FILE),$(abspath $(FILE)))")
 
 test: ## Run backend tests
 	cd backend && uv run pytest

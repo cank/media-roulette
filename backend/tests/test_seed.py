@@ -68,6 +68,22 @@ def test_pitchfork_2026_highlights():
     assert all(e.release_year == 2026 for e in r.entries)
 
 
+def test_nyt_notable_books_2026_highlights():
+    """The NYT blocks downloads; this page was saved from a browser. Titles are set in capitals."""
+    seed = next(s for s in SEEDS if s.name == "nytimes-notable-books")
+    r = parse_seed(seed)
+    assert seed.kind == "book"
+    assert r.list_title == "100 Notable Books of 2026"
+    assert r.list_year == 2026
+    assert len(r.entries) == 100  # 50 fiction + 50 nonfiction, no duplicates from the page's other headings
+    by_title = {e.title: e.creator for e in r.entries}
+    assert by_title["The Disappearers"] == "Marlon James"  # title split across two <strong> tags
+    assert by_title["Korean Messiah"] == "Jonathan Cheng"  # not "Kim Il Sung and …" from a subtitle
+    assert by_title["Crossing the Wine-Dark Sea"] == "Emily Wilson"
+    assert by_title["Regime Change"] == "Maggie Haberman and Jonathan Swan"
+    assert all(e.rank is None and e.release_year == 2026 for e in r.entries)
+
+
 def test_bootstrap_loads_saved_lists_and_is_repeatable(db):
     first = bootstrap(db)
     expected = sum(len(parse_seed(s).entries) for s in SEEDS)

@@ -6,6 +6,7 @@ pages double as parser test fixtures (see tests/test_seed.py).
 
     uv run python -m app.bootstrap                      # load every saved list into the database
     uv run python -m app.bootstrap add URL [--kind book] # download a page and add it to the seed set
+    uv run python -m app.bootstrap add URL --file page.html  # …or use a page saved from your browser
 
 Loading is safe to repeat: a list that's already in the database is updated in place, and
 your ratings are kept.
@@ -95,13 +96,16 @@ def bootstrap(db: Session) -> list[tuple[SeedPage, int, int]]:
 def _slug(url: str) -> str:
     u = urlparse(url)
     site = (u.hostname or "page").removeprefix("www.").split(".")[0]
-    last = [p for p in u.path.split("/") if p][-1:] or ["list"]
+    last = [re.sub(r"\.s?html?$", "", p) for p in u.path.split("/") if p][-1:] or ["list"]
     return re.sub(r"[^a-z0-9]+", "-", f"{site}-{last[0]}".lower()).strip("-")
 
 
-def add_seed(url: str, name: str | None = None, kind: str = DEFAULT_KIND) -> tuple[SeedPage, ParseResult]:
-    """Download `url`, save it to seed/pages/, and add (or refresh) it in the manifest."""
-    html = fetch_html(url)
+def add_seed(
+    url: str, name: str | None = None, kind: str = DEFAULT_KIND, file: Path | None = None
+) -> tuple[SeedPage, ParseResult]:
+    """Download `url` (or read `file`, for sites that block downloads), save it to seed/pages/,
+    and add (or refresh) it in the manifest."""
+    html = file.expanduser().read_text(encoding="utf-8") if file else fetch_html(url)
     parsed = parse_page(url, html, kind=kind)
     rel = f"pages/{name or _slug(url)}.html.gz"
     (SEED_DIR / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -122,10 +126,11 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("url")
     add.add_argument("--name", help="file name to save as (default: from the URL)")
     add.add_argument("--kind", choices=KINDS, default=DEFAULT_KIND, help="what the list is of (default: album)")
+    add.add_argument("--file", type=Path, help="a copy of the page saved from your browser, instead of downloading it")
     args = ap.parse_args(argv)
 
     if args.cmd == "add":
-        seed, parsed = add_seed(args.url, args.name, args.kind)
+        seed, parsed = add_seed(args.url, args.name, args.kind, args.file)
         print(f"Saved {seed.file}: {len(parsed.entries)} {seed.kind}s found ({parsed.strategy}).")
         for w in parsed.warnings:
             print(f"  warning: {w}")

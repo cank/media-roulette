@@ -1,4 +1,4 @@
-from app.normalize import match_key
+from app.normalize import match_key, unshout
 from app.services.parser import parse_line, parse_page
 
 
@@ -109,3 +109,35 @@ def test_jsonld_book_author():
     assert r.strategy == "jsonld" and r.kind == "book"
     assert [(e.rank, e.creator, e.title, e.release_year) for e in r.entries] == [
         (1, "Percival Everett", "James", 2024), (2, "Kaveh Akbar", "Martyr!", 2024)]
+
+
+def test_book_colon_is_a_subtitle_unless_ranked():
+    assert parse_line("Korean Messiah: Kim Il Sung and the Christian Roots of a Cult", "book") is None
+    assert parse_line("3. Percival Everett: James", "book").creator == "Percival Everett"
+    assert parse_line("Fiona Apple: Fetch the Bolt Cutters").creator == "Fiona Apple"  # albums unchanged
+
+
+def test_unshout():
+    assert unshout("THE END OF EVERYTHING") == "The End of Everything"
+    assert unshout("CROSSING THE WINE-DARK SEA") == "Crossing the Wine-Dark Sea"
+    assert unshout("NORTH KOREA’S CULT") == "North Korea’s Cult"
+    assert unshout("WE (THE PEOPLE OF THE UNITED STATES)") == "We (The People of the United States)"
+    assert unshout("ROCKY II") == "Rocky II"
+    assert unshout("R.F. Kuang") == "R.F. Kuang"  # has lowercase: left alone
+
+
+def test_capitals_are_fixed_only_as_house_style():
+    shouty = "\n".join(f"{t}, by Someone {i}" for i, t in enumerate(["THE HILL", "KIN", "ETNA", "PARTITA", "RANGE"]))
+    r = parse_page("https://example.com/books-2026", shouty, kind="book")
+    assert [e.title for e in r.entries] == ["The Hill", "Kin", "Etna", "Partita", "Range"]
+
+    mixed = "1. Kendrick Lamar – GNX\n2. Tinashe – Popstar\n3. Fontaines D.C. – Romance\n4. Charli XCX – Brat\n"
+    r = parse_page("https://example.com/albums-2026", mixed)
+    assert r.entries[0].title == "GNX"
+
+
+def test_inline_tags_join_without_spaces():
+    html = "<h3><span><strong><a>THE DISAPPEARER</a></strong><strong>S</strong>, by Marlon James</span></h3>"
+    html += "".join(f"<h3><strong>BOOK {n}</strong>, by Author {n}</h3>" for n in "ABCD")
+    r = parse_page("https://example.com/books", f"<html><body>{html}</body></html>", kind="book")
+    assert r.entries[0].title == "The Disappearers"

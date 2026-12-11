@@ -12,6 +12,9 @@ interface Props {
 export function Import({ media, sources, onChanged }: Props) {
   const [url, setUrl] = useState("");
   const [paste, setPaste] = useState("");
+  // The page's own markup, when the paste (or an uploaded saved page) has it. Plain text loses
+  // the headings and list structure the parser relies on, so this is sent instead when present.
+  const [pasteHtml, setPasteHtml] = useState<string | null>(null);
   const [showPaste, setShowPaste] = useState(false);
   const [preview, setPreview] = useState<ParsePreview | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -25,7 +28,7 @@ export function Import({ media, sources, onChanged }: Props) {
     setError(null);
     setResult(null);
     try {
-      const p = await api.previewSource(url.trim(), media.kind, showPaste ? paste : undefined);
+      const p = await api.previewSource(url.trim(), media.kind, showPaste ? (pasteHtml ?? paste) : undefined);
       setPreview(p);
       setEntries(p.entries);
       if (!p.entries.length && !showPaste) setShowPaste(true);
@@ -56,6 +59,7 @@ export function Import({ media, sources, onChanged }: Props) {
       setEntries([]);
       setUrl("");
       setPaste("");
+      setPasteHtml(null);
       setShowPaste(false);
       onChanged();
     } catch (err) {
@@ -63,6 +67,23 @@ export function Import({ media, sources, onChanged }: Props) {
     } finally {
       setBusy(false);
     }
+  };
+
+  const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const html = e.clipboardData.getData("text/html");
+    if (!html) return; // plain text: let the textarea handle it
+    e.preventDefault();
+    setPaste(e.clipboardData.getData("text/plain"));
+    setPasteHtml(html);
+  };
+
+  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow choosing the same file again
+    if (!file) return;
+    const html = await file.text();
+    setPasteHtml(html);
+    setPaste(new DOMParser().parseFromString(html, "text/html").body.innerText.trim());
   };
 
   const edit = (i: number, patch: Partial<Entry>) => setEntries((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -96,12 +117,27 @@ export function Import({ media, sources, onChanged }: Props) {
           {showPaste ? "Hide pasted text" : "Site blocked or list missing? Paste the page text instead"}
         </button>
         {showPaste && (
-          <textarea
-            rows={8}
-            placeholder={`Select the list on the page in your browser, copy, and paste here.\n\n1. ${media.creator_label} – ${cap(media.noun)}\n2. ${media.creator_label} – ${cap(media.noun)}\n…`}
-            value={paste}
-            onChange={(e) => setPaste(e.target.value)}
-          />
+          <>
+            <textarea
+              rows={8}
+              placeholder={`Select the list on the page in your browser, copy, and paste here.\n\n1. ${media.creator_label} – ${cap(media.noun)}\n2. ${media.creator_label} – ${cap(media.noun)}\n…`}
+              value={paste}
+              onPaste={onPaste}
+              onChange={(e) => {
+                setPaste(e.target.value);
+                setPasteHtml(null); // hand edits win over the copied formatting
+              }}
+            />
+            <p className="muted small">
+              {pasteHtml ? "Using the page's formatting. " : ""}
+              Or{" "}
+              <label className="link-btn small">
+                upload a saved page
+                <input type="file" accept=".html,.htm,text/html" hidden onChange={onFile} />
+              </label>{" "}
+              (in your browser: File → Save Page As…).
+            </p>
+          </>
         )}
       </form>
 

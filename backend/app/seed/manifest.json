@@ -5,6 +5,12 @@
       "file": "pages/pitchfork-best-albums-2026.html.gz",
       "saved_at": "2026-12-09",
       "kind": "album"
+    },
+    {
+      "url": "https://www.nytimes.com/2026/11/23/books/review/notable-books.html",
+      "file": "pages/nytimes-notable-books.html.gz",
+      "saved_at": "2026-12-11",
+      "kind": "book"
     }
   ]
 }

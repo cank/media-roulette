@@ -32,7 +32,7 @@ from bs4 import BeautifulSoup
 
 from .. import config
 from ..media_types import DEFAULT_KIND, media_type
-from ..normalize import clean_text, match_key
+from ..normalize import clean_text, is_shouting, match_key, unshout
 
 # ---------------------------------------------------------------- data types
 
@@ -96,6 +96,7 @@ _Q_CLOSE = "\"'”’»"
 # Each pattern returns named groups creator/title. Order matters: most specific first.
 # The flag says the pattern is only trusted when the line also carried a rank.
 _BY = re.compile(r"^(?P<title>.+?),?\s+by\s+(?P<creator>.+)$", re.I)
+_COLON = re.compile(r"^(?P<creator>[^:]+?):\s+(?P<title>.+)$")
 _SPLITS: list[tuple[re.Pattern[str], bool]] = [
     # Artist, "Album"     (Rolling Stone, Billboard)
     (re.compile(rf"^(?P<creator>.+?),\s*[{_Q_OPEN}](?P<title>.+?)[{_Q_CLOSE}]$"), False),
@@ -106,7 +107,7 @@ _SPLITS: list[tuple[re.Pattern[str], bool]] = [
     # Artist - Album      (spaced hyphen, so "Jay-Z" survives)
     (re.compile(r"^(?P<creator>.+?)\s+-\s+(?P<title>.+)$"), False),
     # Artist: Album       (Pitchfork)
-    (re.compile(r"^(?P<creator>[^:]+?):\s+(?P<title>.+)$"), False),
+    (_COLON, False),
     # Album by Artist     -- only trusted when the line also had a rank
     (_BY, True),
     # Artist, Album       -- only trusted when the line also had a rank
@@ -114,8 +115,9 @@ _SPLITS: list[tuple[re.Pattern[str], bool]] = [
 ]
 # Books are written "Title by Author" far more often than "Author – Title", so for them the
 # "by" split is tried first and trusted on its own. ("Title, by Author" is the NYT house style.)
+# A colon usually starts a subtitle ("Title: A History of …"), so "Author: Title" needs a rank.
 _BOOK_SPLITS: list[tuple[re.Pattern[str], bool]] = [(_BY, False)] + [
-    (p, needs_rank) for p, needs_rank in _SPLITS if p is not _BY
+    (p, needs_rank or p is _COLON) for p, needs_rank in _SPLITS if p is not _BY
 ]
 _SPLITS_BY_KIND = {"album": _SPLITS, "book": _BOOK_SPLITS}
 
@@ -263,13 +265,31 @@ def _strategy_elements(soup: BeautifulSoup, kind: str) -> tuple[str, list[Entry]
                 cells = [clean_text(c.get_text(" ")) for c in el.find_all(["td", "th"])]
                 text = _row_to_line(cells)
             else:
-                text = el.get_text(" ")
+                text = _element_text(el)
             e = parse_line(text, kind) if text else None
             if e:
                 entries.append(e)
         if _score(entries) > _score(best[1]):
             best = (f"elements ({label})", entries)
     return best
+
+
+_BREAKS = {"br", "p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "td", "th", "tr", "blockquote", "section", "article"}
+
+
+def _element_text(el) -> str:
+    """Text of an element, with spaces only where the markup breaks a line.
+
+    Inline tags join with no space, so "<strong>THE DISAPPEARER</strong><strong>S</strong>"
+    reads "THE DISAPPEARERS" rather than "THE DISAPPEARER S".
+    """
+    parts: list[str] = []
+    for node in el.descendants:
+        if isinstance(node, str):
+            parts.append(node)
+        elif node.name in _BREAKS:
+            parts.append(" ")
+    return "".join(parts)
 
 
 def _row_to_line(cells: list[str]) -> str:
@@ -380,6 +400,17 @@ def _list_year(title: str, url: str) -> int | None:
 # ---------------------------------------------------------------- entry point
 
 
+def _unshout_house_style(entries: list[Entry]) -> None:
+    """If a page sets (nearly) all its titles in capitals, that's house style: title-case them.
+
+    A lone "GNX" on a normally cased list is left alone, since there it's the real title.
+    """
+    for attr in ("title", "creator"):
+        if entries and sum(is_shouting(getattr(e, attr)) for e in entries) >= 0.8 * len(entries):
+            for e in entries:
+                setattr(e, attr, unshout(getattr(e, attr)))
+
+
 def looks_like_html(content: str) -> bool:
     return bool(re.search(r"<\s*(html|body|div|p|li|h[1-6]|article|table)\b", content, re.I))
 
@@ -416,6 +447,7 @@ def parse_page(url: str, content: str | None = None, kind: str = DEFAULT_KIND) -
 
     strategy, entries = max(candidates, key=lambda c: _score(c[1]))
     entries = _dedupe(entries)
+    _unshout_house_style(entries)
 
     list_title = _list_title(soup, url)
     list_year = _list_year(list_title, url)
